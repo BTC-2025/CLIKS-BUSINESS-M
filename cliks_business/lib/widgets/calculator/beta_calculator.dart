@@ -95,7 +95,7 @@ class _BetaCalculatorState extends ConsumerState<BetaCalculator> {
   List<TapeEntry> _tapeEntries = [];
   List<ComparisonRow> _comparisonRows = [];
   final List<HistorySection> _historyLog = [];
-  bool _showHistoryList = true;
+  bool _showHistoryList = false;
 
   String _currentInput = '0';
   String _pendingOperator = '=';
