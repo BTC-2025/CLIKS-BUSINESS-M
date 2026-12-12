@@ -1842,13 +1842,22 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    entry.date,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                  Flexible(
+                    child: Text(
+                      entry.date,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                    ),
                   ),
-                  Text(
-                    'Bal: ${_formatIndianCurrency(entry.runningBalance)}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Bal: ${_formatIndianCurrency(entry.runningBalance)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                    ),
                   ),
                 ],
               ),
@@ -1865,20 +1874,29 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Debit: ${entry.debit != null ? _formatIndianCurrency(entry.debit!) : '-'}',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: entry.debit != null ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                  Flexible(
+                    child: Text(
+                      'Debit: ${entry.debit != null ? _formatIndianCurrency(entry.debit!) : '-'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: entry.debit != null ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                      ),
                     ),
                   ),
-                  Text(
-                    'Credit: ${entry.credit != null ? _formatIndianCurrency(entry.credit!) : '-'}',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: entry.credit != null ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Credit: ${entry.credit != null ? _formatIndianCurrency(entry.credit!) : '-'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: entry.credit != null ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                      ),
                     ),
                   ),
                 ],
@@ -2048,7 +2066,86 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                         spacing: 10,
                         runSpacing: 8,
                         children: [
-                          // WhatsApp Remind
+                          // Auto-Trigger Alert (Image 4 & 5)
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              final supplier = _selectedLedgerSupplier!;
+                              final payable = supplier.runningPayable.abs().toStringAsFixed(0);
+                              showDialog(
+                                context: context,
+                                builder: (ctx) => Dialog(
+                                  backgroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 380),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(24),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 48,
+                                            height: 48,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFEFF6FF),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(LucideIcons.info, size: 22, color: Color(0xFF2563EB)),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          const Text(
+                                            '⚡ Automated Balance Alert Triggered!',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            'System has automatically processed the balance notice for ${supplier.name} (Payable: ₹$payable).',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(fontSize: 13, color: Color(0xFF334155), height: 1.4),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          const Text(
+                                            'No manual intervention needed!',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                          ),
+                                          const SizedBox(height: 18),
+                                          SizedBox(
+                                            width: double.infinity,
+                                            child: ElevatedButton(
+                                              onPressed: () => Navigator.pop(ctx),
+                                              style: ElevatedButton.styleFrom(
+                                                backgroundColor: const Color(0xFF3B82F6),
+                                                foregroundColor: Colors.white,
+                                                elevation: 0,
+                                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                              ),
+                                              child: const Text('Got it', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(LucideIcons.zap, size: 14, color: Color(0xFF2563EB)),
+                            label: const Text(
+                              '⚡ Auto-Trigger Alert',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: const Color(0xFFEFF6FF),
+                              side: const BorderSide(color: Color(0xFFBFDBFE)),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+
+                          // WhatsApp Remind (Manual)
                           OutlinedButton.icon(
                             onPressed: () {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -2070,7 +2167,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                             },
                             icon: const Icon(LucideIcons.smartphone, size: 14, color: Color(0xFF16A34A)),
                             label: const Text(
-                              'WhatsApp Remind',
+                              'WhatsApp Remind (Manual)',
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
                             ),
                             style: OutlinedButton.styleFrom(
@@ -2116,7 +2213,7 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                         ],
                       );
 
-                      if (isNarrow) {
+                      if (isNarrow || constraints.maxWidth < 760) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -2130,8 +2227,9 @@ class _SuppliersPageState extends ConsumerState<SuppliersPage> {
                       return Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          titlePart,
-                          buttonsPart,
+                          Expanded(child: titlePart),
+                          const SizedBox(width: 12),
+                          Flexible(child: buttonsPart),
                         ],
                       );
                     },

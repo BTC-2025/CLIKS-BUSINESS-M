@@ -149,6 +149,7 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
   late final List<_PurchaseBillItem> _purchaseBills;
   late final List<_PurchaseReturnItem> _purchaseReturns;
   late final List<_PurchaseBillItem> _purchaseOrders;
+  late final List<Map<String, dynamic>> _incomingOrders;
 
   @override
   void initState() {
@@ -229,8 +230,109 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
       ),
     ];
 
-    // Purchase orders initially empty or seeded
-    _purchaseOrders = [];
+    _purchaseOrders = [
+      _PurchaseBillItem(
+        poNumber: 'PO-3534',
+        date: '2026-12-10',
+        dueDate: '2027-01-09',
+        supplier: 'fcvg bh',
+        gstin: '5567687987',
+        itemName: 'PEN',
+        qty: 1,
+        rate: 111,
+        totalPayable: 131,
+        cgst: 10,
+        sgst: 10,
+        status: 'SENT TO SUPPLIER (PENDING)',
+        isCompleted: false,
+      ),
+      _PurchaseBillItem(
+        poNumber: 'PO-6978',
+        date: '2026-12-07',
+        dueDate: '2027-01-06',
+        supplier: 'dinesh',
+        gstin: 'Unregistered',
+        itemName: 'a new digit product',
+        qty: 1,
+        rate: 700003080,
+        totalPayable: 826003634,
+        cgst: 63000277,
+        sgst: 63000277,
+        status: 'SENT TO SUPPLIER (PENDING)',
+        isCompleted: false,
+      ),
+      _PurchaseBillItem(
+        poNumber: 'EXP-144533',
+        date: '2026-11-28',
+        dueDate: '2026-12-28',
+        supplier: 'Generic Cash Supplier',
+        gstin: 'Unregistered',
+        itemName: 'Direct Purchase',
+        qty: 1,
+        rate: 5000,
+        totalPayable: 5000,
+        cgst: 0,
+        sgst: 0,
+        status: 'SENT TO SUPPLIER (PENDING)',
+        isCompleted: false,
+      ),
+    ];
+
+    _incomingOrders = [
+      {
+        'poNumber': 'CN-3983',
+        'date': '2026-12-07',
+        'buyer': 'daneshkumar2526',
+        'buyerEmail': 'daneshkumar2526@bnxmail.com',
+        'supplier': 'Alice Corp',
+        'items': [
+          {'name': 'tomato', 'qty': 1, 'unit': 'pcs', 'price': 14.0},
+          {'name': 'tomato', 'qty': 1, 'unit': 'KG', 'price': 14.0},
+        ],
+        'amount': 36.0,
+        'advance': 0.0,
+        'status': 'Awaiting Your Review',
+      },
+      {
+        'poNumber': 'EXP-529102',
+        'date': '2026-12-04',
+        'buyer': 'daneshkumar2526',
+        'buyerEmail': 'daneshkumar2526@bnxmail.com',
+        'supplier': 'Alice Corp',
+        'items': [
+          {'name': 'Itemized Order', 'qty': 1, 'unit': 'LOT', 'price': 99999.0},
+        ],
+        'amount': 99999.0,
+        'advance': 99999.0,
+        'status': 'Awaiting Your Review',
+      },
+      {
+        'poNumber': 'PO-1154',
+        'date': '2026-11-30',
+        'buyer': 'daneshkumar2526',
+        'buyerEmail': 'daneshkumar2526@bnxmail.com',
+        'supplier': 'Alice Corp',
+        'items': [
+          {'name': 'tomato', 'qty': 1, 'unit': 'KG', 'price': 17.0},
+        ],
+        'amount': 17.0,
+        'advance': 0.0,
+        'status': 'Awaiting Your Review',
+      },
+      {
+        'poNumber': 'EXP-750095',
+        'date': '2026-11-11',
+        'buyer': 'itsokletssee123',
+        'buyerEmail': 'itsokletssee123@bnxmail.com',
+        'supplier': 'Alice Corp',
+        'items': [
+          {'name': 'Itemized Order', 'qty': 1, 'unit': 'LOT', 'price': 5000.0},
+        ],
+        'amount': 5000.0,
+        'advance': 5000.0,
+        'status': 'Awaiting Your Review',
+      },
+    ];
   }
 
   @override
@@ -605,6 +707,7 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
   Widget _buildMobileTabNav() {
     final tabs = [
       (label: 'Purchase Orders (PO)', icon: LucideIcons.shoppingCart),
+      (label: 'Incoming Orders (Supplier) (84)', icon: LucideIcons.packageCheck),
       (label: 'Purchase Bills & Invoices', icon: LucideIcons.fileText),
       (label: 'Purchase Returns (Suppliers)', icon: LucideIcons.rotateCcw),
     ];
@@ -785,9 +888,7 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
               icon: LucideIcons.arrowLeftRight,
               color: const Color(0xFF334155),
               borderColor: const Color(0xFFE2E8F0),
-              onTap: () {
-                AppSnackbar.show(context, 'Stock request sent to connected suppliers.', type: SnackType.info);
-              },
+              onTap: _openStockRequisitionModal,
             ),
             _buildHeaderActionBtn(
               label: 'Download Purchases (CSV)',
@@ -1257,42 +1358,728 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
   }
 
   Widget _buildIncomingOrdersTab(double screenWidth) {
+    final isMobile = screenWidth < 768 && Theme.of(context).platform != TargetPlatform.macOS;
     return Container(
-      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Incoming Orders (Supplier)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            '84 incoming Purchase Orders from connected buyers are queued for review and dispatch confirmation.',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-          ),
-          const SizedBox(height: 14),
-          ElevatedButton.icon(
-            onPressed: () {
-              setState(() => _activeTab = 0);
-              AppSnackbar.show(context, 'Returned to Purchase Orders (PO).', type: SnackType.info);
-            },
-            icon: const Icon(LucideIcons.arrowLeft, size: 14),
-            label: const Text('Back to Purchase Orders', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF15803D),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Incoming Orders from Buyers',
+                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Review and confirm purchase orders sent to you by registered business buyers.',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                ),
+              ],
             ),
           ),
+          if (isMobile)
+            ..._incomingOrders.map((order) {
+              final items = (order['items'] as List).cast<Map<String, dynamic>>();
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${order['poNumber']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${order['status']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB45309)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${order['buyer']} (${order['buyerEmail']})', style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569))),
+                    const SizedBox(height: 6),
+                    Text(
+                      items.map((i) => '${i['name']} (${i['qty']} ${i['unit']})').join(', '),
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _formatIndianCurrency((order['amount'] as num).toDouble()),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () => _openSupplierOrderConfirmationModal(order),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF15803D),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Text('Review & Confirm', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            })
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final tableWidth = math.max(constraints.maxWidth, 980.0);
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF8FAFC),
+                            border: Border(
+                              top: BorderSide(color: Color(0xFFE5E7EB)),
+                              bottom: BorderSide(color: Color(0xFFE5E7EB)),
+                            ),
+                          ),
+                          child: const Row(
+                            children: [
+                              Expanded(flex: 16, child: Text('PO DETAILS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                              Expanded(flex: 22, child: Text('BUYER / CLIENT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                              Expanded(flex: 20, child: Text('ITEMS ORDERED', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                              Expanded(flex: 14, child: Text('AMOUNT', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                              Expanded(flex: 16, child: Text('STATUS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                              Expanded(flex: 16, child: Text('ACTIONS', textAlign: TextAlign.right, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                            ],
+                          ),
+                        ),
+                        ..._incomingOrders.map((order) {
+                          final items = (order['items'] as List).cast<Map<String, dynamic>>();
+                          final adv = (order['advance'] as num?)?.toDouble() ?? 0.0;
+                          final isConfirmed = order['status'] == 'Confirmed';
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                            decoration: const BoxDecoration(
+                              border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  flex: 16,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('${order['poNumber']}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                      const SizedBox(height: 2),
+                                      Text('Date: ${order['date']}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 22,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('${order['buyer']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                                      const SizedBox(height: 2),
+                                      Text('${order['buyerEmail']}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 20,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: items.take(2).map((i) {
+                                      return Container(
+                                        margin: const EdgeInsets.only(bottom: 4),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF8FAFC),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '${i['name']} • Qty: ${i['qty']} ${i['unit']}',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 14,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _formatIndianCurrency((order['amount'] as num).toDouble()),
+                                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                      ),
+                                      if (adv > 0)
+                                        Text(
+                                          'Adv: ${_formatIndianCurrency(adv)}',
+                                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 16,
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: isConfirmed ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${order['status']}',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: isConfirmed ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 16,
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: ElevatedButton(
+                                      onPressed: () => _openSupplierOrderConfirmationModal(order),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF15803D),
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      child: const Text('Review & Confirm', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
         ],
       ),
+    );
+  }
+
+  void _openReceiveGoodsModal(_PurchaseBillItem po) {
+    final qtyCtrl = TextEditingController(text: '${po.qty}');
+    String selectedWarehouse = 'Chennai godown (tel-01)';
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final recQty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(LucideIcons.packageCheck, size: 18, color: Color(0xFF15803D)),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Receive Goods & Warehouse Assignment',
+                                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Confirm stock arrival and select destination godown/warehouse.',
+                                  style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 17, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Purchase Order #', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                                  const SizedBox(height: 2),
+                                  Text(po.poNumber, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Supplier Name', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                                  const SizedBox(height: 2),
+                                  Text(po.supplier, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Flexible(
+                            child: Text(
+                              'Item Details to Receive',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Total Received: $recQty / ${po.qty} Units',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Expanded(flex: 2, child: Text('Product', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                  Expanded(flex: 2, child: Text('Ordered Qty', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                  Expanded(flex: 2, child: Text('Receiving Qty', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                  Expanded(flex: 1, child: Text('Price', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              child: Row(
+                                children: [
+                                  Expanded(flex: 2, child: Text(po.itemName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+                                  Expanded(flex: 2, child: Text('${po.qty} pcs', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                                  Expanded(
+                                    flex: 2,
+                                    child: SizedBox(
+                                      height: 34,
+                                      child: TextField(
+                                        controller: qtyCtrl,
+                                        textAlign: TextAlign.center,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setModalState(() {}),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF86EFAC))),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 1,
+                                    child: Text(
+                                      _formatIndianCurrency(po.rate),
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('Select Target Warehouse / Godown *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        value: selectedWarehouse,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        ),
+                        items: const [
+                          'Chennai godown (tel-01)',
+                          'Tiruvallur godown',
+                          'Main Warehouse',
+                        ].map((w) => DropdownMenuItem(value: w, child: Text(w, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)))).toList(),
+                        onChanged: (v) {
+                          if (v != null) setModalState(() => selectedWarehouse = v);
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF334155),
+                              side: const BorderSide(color: Color(0xFFE2E8F0)),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                            ),
+                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                          const SizedBox(width: 10),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              AppSnackbar.show(
+                                context,
+                                'Received $recQty units for ${po.poNumber} into $selectedWarehouse.',
+                                type: SnackType.success,
+                              );
+                            },
+                            icon: const Icon(LucideIcons.circleCheck, size: 15),
+                            label: const Text('Submit & Receive Goods', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF14532D),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openSupplierOrderConfirmationModal(Map<String, dynamic> order) {
+    String selectedResponse = 'Confirm Order';
+    final items = (order['items'] as List).cast<Map<String, dynamic>>();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.white,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      color: const Color(0xFF1D4ED8),
+                      child: Row(
+                        children: [
+                          const Icon(LucideIcons.globe, size: 18, color: Colors.white),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Cliks Website — Supplier Order Confirmation',
+                                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                ),
+                                Text(
+                                  'Supplier View for Purchase Request #${order['poNumber']}',
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFFDBEAFE)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 17, color: Colors.white),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFBFDBFE)),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(LucideIcons.info, size: 16, color: Color(0xFF1D4ED8)),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'THIS DEALER HAS REQUESTED THESE PRODUCTS FROM YOU.',
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1E3A8A)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Wrap(
+                                spacing: 24,
+                                runSpacing: 8,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('DEALER / BUSINESS NAME', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                      Text('${order['buyer']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('SUPPLIER NAME', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                      Text('${order['supplier']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('ORDER DATE', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                      Text('${order['date']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text('SELECT SUPPLIER RESPONSE OPTION', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                'Confirm Order',
+                                'Less Qty Available',
+                                'Product Not Available',
+                                'Available Later',
+                              ].map((opt) {
+                                final active = selectedResponse == opt;
+                                return ChoiceChip(
+                                  label: Text(opt, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                  selected: active,
+                                  selectedColor: const Color(0xFFDCFCE7),
+                                  onSelected: (_) => setModalState(() => selectedResponse = opt),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text('REQUESTED PRODUCTS & QUANTITIES', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
+                            const SizedBox(height: 8),
+                            Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Column(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+                                    ),
+                                    child: const Row(
+                                      children: [
+                                        Expanded(flex: 3, child: Text('Product Name', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                        Expanded(flex: 2, child: Text('Requested Qty', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                        Expanded(flex: 2, child: Text('Available Qty', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                        Expanded(flex: 1, child: Text('Unit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                        Expanded(flex: 2, child: Text('Unit Price', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                      ],
+                                    ),
+                                  ),
+                                  ...items.map((item) {
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      decoration: const BoxDecoration(
+                                        border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(flex: 3, child: Text('${item['name']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+                                          Expanded(flex: 2, child: Text('${item['qty']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)))),
+                                          Expanded(flex: 2, child: Text('${item['qty']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D)))),
+                                          Expanded(flex: 1, child: Text('${item['unit']}', style: const TextStyle(fontSize: 12))),
+                                          Expanded(flex: 2, child: Text('₹${(item['price'] as num).toStringAsFixed(0)}', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 10,
+                              children: [
+                                const Text(
+                                  'Status: PENDING SUPPLIER CONFIRMATION',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                                ),
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      order['status'] = 'Confirmed';
+                                    });
+                                    Navigator.pop(ctx);
+                                    AppSnackbar.show(
+                                      context,
+                                      'Confirmed order ${order['poNumber']} ($selectedResponse).',
+                                      type: SnackType.success,
+                                    );
+                                  },
+                                  icon: const Icon(LucideIcons.circleCheck, size: 15),
+                                  label: const Text('CONFIRM ORDER', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF16A34A),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -1688,12 +2475,23 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            flex: 14,
+            flex: 16,
             child: Align(
               alignment: Alignment.centerRight,
-              child: IconButton(
-                icon: const Icon(LucideIcons.moreVertical, size: 16, color: Color(0xFF64748B)),
-                onPressed: () => _showBillDetailsModal(po),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ElevatedButton.icon(
+                  onPressed: () => _openReceiveGoodsModal(po),
+                  icon: const Icon(LucideIcons.packageCheck, size: 13),
+                  label: const Text('Receive Goods', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF15803D),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
               ),
             ),
           ),
@@ -2045,37 +2843,53 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
           ),
           const SizedBox(width: 8),
 
-          // ACTIONS (Image 2)
+          // ACTIONS (Image 6)
           Expanded(
             flex: 14,
             child: Align(
               alignment: Alignment.centerRight,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    _showBillDetailsModal(bill);
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      bill.isCompleted ? 'COMPLETED' : 'CONFIRMED BY SUPPLIER',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF475569),
+              child: bill.isCompleted
+                  ? Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _showBillDetailsModal(bill),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'COMPLETED',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openRecordBillPaymentModal(bill),
+                        icon: const Icon(LucideIcons.wallet, size: 13, color: Color(0xFF2563EB)),
+                        label: const Text(
+                          'Pay Balance',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFEFF6FF),
+                          side: const BorderSide(color: Color(0xFFBFDBFE)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ),
             ),
           ),
         ],
@@ -3040,6 +3854,570 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
   // DIALOG 2: NEW PURCHASE ORDER (PO)
   // ═══════════════════════════════════════════════════════════════════════════
 
+  void _openStockRequisitionModal() {
+    String selectedBranch = 'Main Showroom';
+    String selectedTaxMode = 'GST Tax Registered';
+    String selectedWarehouse = 'Chennai godown';
+    String paymentMode = 'Credit (Unpaid)';
+    final now = DateTime.now();
+    final due = now.add(const Duration(days: 30));
+    final purchaseDateCtrl = TextEditingController(
+      text: '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+    );
+    final dueDateCtrl = TextEditingController(
+      text: '${due.day.toString().padLeft(2, '0')}/${due.month.toString().padLeft(2, '0')}/${due.year}',
+    );
+    final rows = <_ProductRowData>[_ProductRowData()];
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final isSmall = MediaQuery.of(context).size.width < 680;
+            double subtotal = 0;
+            double totalDiscount = 0;
+            double totalGst = 0;
+            for (final r in rows) {
+              final lineSub = r.subtotal;
+              final lineDisc = lineSub * (r.numericDiscount / 100.0);
+              final taxable = lineSub - lineDisc;
+              final lineGst = taxable * r.gstRate;
+              subtotal += lineSub;
+              totalDiscount += lineDisc;
+              totalGst += lineGst;
+            }
+            final grandTotal = (subtotal - totalDiscount) + totalGst;
+
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              insetPadding: EdgeInsets.symmetric(horizontal: isSmall ? 10 : 24, vertical: 18),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(isSmall ? 14 : 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'New Branch Stock Requisition (Internal PO)',
+                                  style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, color: Color(0xFF4338CA)),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Requisition Reference: BILL-1434 • Requesting stock from Main Showroom',
+                                  style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 17, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(LucideIcons.user, size: 14, color: Color(0xFF475569)),
+                                SizedBox(width: 6),
+                                Text('SUPPLIER METADATA', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF334155))),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            LayoutBuilder(
+                              builder: (context, c) {
+                                final w = c.maxWidth < 520 ? c.maxWidth : (c.maxWidth - 30) / 4;
+                                Widget metaBox(String label, Widget child) => SizedBox(
+                                      width: w,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                          const SizedBox(height: 5),
+                                          child,
+                                        ],
+                                      ),
+                                    );
+                                return Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: [
+                                    metaBox(
+                                      'Supplier Name',
+                                      DropdownButtonFormField<String>(
+                                        value: selectedBranch,
+                                        isExpanded: true,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                        ),
+                                        items: const ['Main Showroom', 'Central Warehouse', 'North Branch']
+                                            .map((b) => DropdownMenuItem(value: b, child: Text(b, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))))
+                                            .toList(),
+                                        onChanged: (v) {
+                                          if (v != null) setModalState(() => selectedBranch = v);
+                                        },
+                                      ),
+                                    ),
+                                    metaBox(
+                                      'GSTIN Number',
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                        ),
+                                        child: const Text('INTERNAL-TRANSFER', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                      ),
+                                    ),
+                                    metaBox(
+                                      'Billing Address',
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                        ),
+                                        child: Text('$selectedBranch / Central', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5)),
+                                      ),
+                                    ),
+                                    metaBox(
+                                      'Contact Phone',
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                        ),
+                                        child: const Text('Internal Stock Deposit', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5)),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final w = c.maxWidth < 520 ? c.maxWidth : (c.maxWidth - 30) / 4;
+                          return Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: [
+                              SizedBox(
+                                width: w,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Tax Mode', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                                    const SizedBox(height: 5),
+                                    DropdownButtonFormField<String>(
+                                      value: selectedTaxMode,
+                                      isExpanded: true,
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                      ),
+                                      items: const ['GST Tax Registered', 'Non-GST Internal Transfer']
+                                          .map((t) => DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))))
+                                          .toList(),
+                                      onChanged: (v) {
+                                        if (v != null) setModalState(() => selectedTaxMode = v);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: w,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Purchase Date', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                                    const SizedBox(height: 5),
+                                    TextField(
+                                      controller: purchaseDateCtrl,
+                                      readOnly: true,
+                                      style: const TextStyle(fontSize: 12),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        suffixIcon: const Icon(LucideIcons.calendar, size: 14),
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: w,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Due Date', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                                    const SizedBox(height: 5),
+                                    TextField(
+                                      controller: dueDateCtrl,
+                                      readOnly: true,
+                                      style: const TextStyle(fontSize: 12),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        suffixIcon: const Icon(LucideIcons.calendar, size: 14),
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: w,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Target Warehouse', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                                    const SizedBox(height: 5),
+                                    DropdownButtonFormField<String>(
+                                      value: selectedWarehouse,
+                                      isExpanded: true,
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                      ),
+                                      items: const ['Chennai godown', 'Tiruvallur godown', 'Main Warehouse']
+                                          .map((w) => DropdownMenuItem(value: w, child: Text(w, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))))
+                                          .toList(),
+                                      onChanged: (v) {
+                                        if (v != null) setModalState(() => selectedWarehouse = v);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 10,
+                              runSpacing: 8,
+                              children: [
+                                const Text('ITEMIZED PRODUCTS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    OutlinedButton(
+                                      onPressed: () {
+                                        AppSnackbar.show(context, 'Product catalog quick-create opened.', type: SnackType.info);
+                                      },
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(0xFF15803D),
+                                        side: const BorderSide(color: Color(0xFFA7F3D0)),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      child: const Text('+ Create Product', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: () => setModalState(() => rows.add(_ProductRowData())),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF14532D),
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      child: const Text('+ Add Row', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            ...rows.asMap().entries.map((entry) {
+                              final idx = entry.key;
+                              final r = entry.value;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: 170,
+                                      child: DropdownButtonFormField<String>(
+                                        value: r.productName,
+                                        isExpanded: true,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                        ),
+                                        items: const ['-- Select Product --', 'PEN', 'VIVO', 'iPhone 15', 'Steel Rods']
+                                            .map((p) => DropdownMenuItem(value: p, child: Text(p, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))))
+                                            .toList(),
+                                        onChanged: (v) {
+                                          if (v != null) setModalState(() => r.productName = v);
+                                        },
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 78,
+                                      child: TextField(
+                                        controller: r.costController,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setModalState(() {}),
+                                        decoration: InputDecoration(
+                                          labelText: 'Cost',
+                                          isDense: true,
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 62,
+                                      child: TextField(
+                                        controller: r.qtyController,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setModalState(() {}),
+                                        decoration: InputDecoration(
+                                          labelText: 'Qty',
+                                          isDense: true,
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 68,
+                                      child: TextField(
+                                        controller: r.discountController,
+                                        keyboardType: TextInputType.number,
+                                        onChanged: (_) => setModalState(() {}),
+                                        decoration: InputDecoration(
+                                          labelText: 'Disc%',
+                                          isDense: true,
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 78,
+                                      child: DropdownButtonFormField<String>(
+                                        value: r.gst,
+                                        isExpanded: true,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                        items: const ['0%', '5%', '12%', '18%', '28%']
+                                            .map((g) => DropdownMenuItem(value: g, child: Text(g, style: const TextStyle(fontSize: 12))))
+                                            .toList(),
+                                        onChanged: (v) {
+                                          if (v != null) setModalState(() => r.gst = v);
+                                        },
+                                      ),
+                                    ),
+                                    if (rows.length > 1)
+                                      IconButton(
+                                        icon: const Icon(LucideIcons.x, size: 15, color: Color(0xFFEF4444)),
+                                        onPressed: () => setModalState(() => rows.removeAt(idx)),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final stacked = c.maxWidth < 540;
+                          final modeWidget = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('PAYMENT MODE', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: ['Credit (Unpaid)', 'Cash', 'UPI', 'Bank'].map((m) {
+                                  final active = paymentMode == m;
+                                  return ChoiceChip(
+                                    label: Text(m, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    selected: active,
+                                    selectedColor: const Color(0xFFDCFCE7),
+                                    onSelected: (_) => setModalState(() => paymentMode = m),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          );
+                          final summaryWidget = Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Subtotal:', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                                    Text(_formatIndianCurrency(subtotal), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Total Discount:', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                                    Text('-${_formatIndianCurrency(totalDiscount)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Input Tax (GST):', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                                    Text(_formatIndianCurrency(totalGst), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                  ],
+                                ),
+                                const Divider(height: 14),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Grand Total Due:', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                    Text(_formatIndianCurrency(grandTotal), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF15803D))),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                          if (stacked) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [modeWidget, const SizedBox(height: 12), summaryWidget],
+                            );
+                          }
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: modeWidget),
+                              const SizedBox(width: 14),
+                              Expanded(child: summaryWidget),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            final reqNo = 'REQ-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+                            setState(() {
+                              _purchaseOrders.insert(
+                                0,
+                                _PurchaseBillItem(
+                                  poNumber: reqNo,
+                                  date: purchaseDateCtrl.text,
+                                  dueDate: dueDateCtrl.text,
+                                  supplier: selectedBranch,
+                                  gstin: 'INTERNAL-TRANSFER',
+                                  itemName: rows.first.productName == '-- Select Product --'
+                                      ? 'Internal Stock Request'
+                                      : rows.first.productName,
+                                  qty: rows.first.numericQty,
+                                  rate: rows.first.numericCost,
+                                  totalPayable: grandTotal,
+                                  cgst: totalGst / 2,
+                                  sgst: totalGst / 2,
+                                  status: 'SENT TO SUPPLIER (PENDING)',
+                                  isCompleted: false,
+                                ),
+                              );
+                            });
+                            Navigator.pop(ctx);
+                            AppSnackbar.show(
+                              context,
+                              'Stock Requisition $reqNo created for $selectedWarehouse.',
+                              type: SnackType.success,
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF14532D),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Save & Complete Purchase Document', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showNewPODialog() {
     showDialog(
       context: context,
@@ -3109,6 +4487,224 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
   // ═══════════════════════════════════════════════════════════════════════════
   // DETAIL SHEET
   // ═══════════════════════════════════════════════════════════════════════════
+
+  void _openRecordBillPaymentModal(_PurchaseBillItem bill) {
+    final amountCtrl = TextEditingController(text: bill.totalPayable.toStringAsFixed(0));
+    String paymentMode = 'Cash';
+    String selectedBankAccount = '-- Default Account --';
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(LucideIcons.wallet, size: 18, color: Color(0xFF2563EB)),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Record Payment',
+                                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                ),
+                                Text(
+                                  '${bill.poNumber} • ${bill.supplier}',
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 17, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final cols = c.maxWidth < 340 ? 1 : 3;
+                          const sp = 8.0;
+                          final w = (c.maxWidth - sp * (cols - 1)) / cols;
+                          Widget box(String label, String val, Color bg, Color fg) => SizedBox(
+                                width: w,
+                                child: Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: bg,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                                      const SizedBox(height: 3),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(val, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: fg)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                          return Wrap(
+                            spacing: sp,
+                            runSpacing: sp,
+                            children: [
+                              box('Bill Amount', _formatIndianCurrency(bill.totalPayable), const Color(0xFFF8FAFC), const Color(0xFF0F172A)),
+                              box('Already Paid', '₹0', const Color(0xFFECFDF5), const Color(0xFF15803D)),
+                              box('Pending Due', _formatIndianCurrency(bill.totalPayable), const Color(0xFFFEF3C7), const Color(0xFFB45309)),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('Payment Amount (₹)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('Payment Mode', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: ['Cash', 'Bank', 'UPI'].map((mode) {
+                          final active = paymentMode == mode;
+                          return Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(right: mode == 'UPI' ? 0 : 8),
+                              child: InkWell(
+                                onTap: () => setModalState(() => paymentMode = mode),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: active ? const Color(0xFFECFDF5) : Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: active ? const Color(0xFF15803D) : const Color(0xFFE2E8F0),
+                                      width: active ? 1.4 : 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    mode,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: active ? const Color(0xFF15803D) : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      if (paymentMode == 'Bank' || paymentMode == 'UPI') ...[
+                        const SizedBox(height: 14),
+                        const Text('Select Bank Account', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF334155))),
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<String>(
+                          value: selectedBankAccount,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                          ),
+                          items: const [
+                            '-- Default Account --',
+                            'Main Business Bank',
+                            'Petty Cash / UPI',
+                          ].map((a) => DropdownMenuItem(value: a, child: Text(a, style: const TextStyle(fontSize: 12.5)))).toList(),
+                          onChanged: (v) {
+                            if (v != null) setModalState(() => selectedBankAccount = v);
+                          },
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF334155),
+                              side: const BorderSide(color: Color(0xFFE2E8F0)),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                            ),
+                            child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                          const SizedBox(width: 10),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
+                              if (amt <= 0) {
+                                AppSnackbar.show(context, 'Enter a valid payment amount.', type: SnackType.info);
+                                return;
+                              }
+                              Navigator.pop(ctx);
+                              AppSnackbar.show(
+                                context,
+                                'Recorded ${_formatIndianCurrency(amt)} ($paymentMode) for ${bill.poNumber}.',
+                                type: SnackType.success,
+                              );
+                            },
+                            icon: const Icon(LucideIcons.circleCheck, size: 15),
+                            label: const Text('Confirm Payment', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF15803D),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   void _showBillDetailsModal(_PurchaseBillItem bill) {
     showModalBottomSheet(

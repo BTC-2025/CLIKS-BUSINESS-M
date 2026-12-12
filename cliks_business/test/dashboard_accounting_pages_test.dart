@@ -10,6 +10,7 @@ import 'package:clicks_business_frontend/features/billing/pages/billing_page.dar
 import 'package:clicks_business_frontend/features/payments/pages/rewards_page.dart';
 import 'package:clicks_business_frontend/features/billing/pages/customers_page.dart';
 import 'package:clicks_business_frontend/features/purchases/pages/purchase_invoice_page.dart';
+import 'package:clicks_business_frontend/features/purchases/pages/suppliers_page.dart';
 import 'package:clicks_business_frontend/core/navigation/navigation_provider.dart';
 
 void main() {
@@ -318,6 +319,84 @@ void main() {
     expect(find.text('Purchases Hub'), findsOneWidget);
     expect(find.text('Purchase Orders (PO)'), findsOneWidget);
     expect(find.text('Incoming Orders (Supplier) (84)'), findsOneWidget);
+
+    // Open Receive Goods modal
+    await tester.ensureVisible(find.text('Receive Goods').first);
+    await tester.tap(find.text('Receive Goods').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Receive Goods & Warehouse Assignment'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Open Request Stock modal
+    await tester.ensureVisible(find.text('Request Stock'));
+    await tester.tap(find.text('Request Stock'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Branch Stock Requisition (Internal PO)'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.x).first);
+    await tester.pumpAndSettle();
+
+    // Switch to Incoming Orders (Supplier) tab & open Supplier Order Confirmation modal
+    await tester.ensureVisible(find.text('Incoming Orders (Supplier) (84)'));
+    await tester.tap(find.text('Incoming Orders (Supplier) (84)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Incoming Orders from Buyers'), findsOneWidget);
+    await tester.ensureVisible(find.text('Review & Confirm').first);
+    await tester.tap(find.text('Review & Confirm').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Cliks Website — Supplier Order Confirmation'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.x).first);
+    await tester.pumpAndSettle();
+
+    // Switch to Purchase Bills & Invoices tab & open Record Payment modal via Pay Balance
+    await tester.ensureVisible(find.text('Purchase Bills & Invoices'));
+    await tester.tap(find.text('Purchase Bills & Invoices'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Pay Balance').first);
+    await tester.tap(find.text('Pay Balance').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Record Payment'), findsOneWidget);
+    await tester.tap(find.text('UPI'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select Bank Account'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('SuppliersPage renders Master Suite, Running Ledger Statements, and Automated Balance Alert without overflow', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(body: SuppliersPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('Suppliers Master Suite'), findsOneWidget);
+    await tester.tap(find.text('Running Ledger Statements'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('santo').first);
+    await tester.tap(find.text('santo').first);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('⚡ Auto-Trigger Alert'));
+    await tester.tap(find.text('⚡ Auto-Trigger Alert'));
+    await tester.pumpAndSettle();
+    expect(find.text('⚡ Automated Balance Alert Triggered!'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
 
     tester.view.physicalSize = const Size(360, 800);
     await tester.pumpAndSettle();
