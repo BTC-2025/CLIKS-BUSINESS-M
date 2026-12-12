@@ -7,6 +7,10 @@ import 'package:clicks_business_frontend/features/billing/pages/accounting_page.
 import 'package:clicks_business_frontend/features/billing/pages/expenses_page.dart';
 import 'package:clicks_business_frontend/features/billing/pages/fintech_page.dart';
 import 'package:clicks_business_frontend/features/billing/pages/billing_page.dart';
+import 'package:clicks_business_frontend/features/payments/pages/rewards_page.dart';
+import 'package:clicks_business_frontend/features/billing/pages/customers_page.dart';
+import 'package:clicks_business_frontend/features/purchases/pages/purchase_invoice_page.dart';
+import 'package:clicks_business_frontend/core/navigation/navigation_provider.dart';
 
 void main() {
   testWidgets('DashboardPage renders timeframes and Calendar range without overflow', (tester) async {
@@ -111,6 +115,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 800));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(null);
   });
 
   testWidgets('FintechPage renders Compliance Checklist and Accountant Connection without overflow', (tester) async {
@@ -131,6 +136,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 800));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(null);
   });
 
   testWidgets('BillingPage renders all 6 tabs including Sales Returns and e-Invoice without overflow', (tester) async {
@@ -191,6 +197,129 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.binding.setSurfaceSize(const Size(360, 800));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets('RewardsPage renders all 6 Loyalty Points tabs and Adjust Points modal without overflow', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(body: RewardsPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Loyalty Points & Rewards'), findsOneWidget);
+    expect(find.text('Base Points Earning Rate'), findsOneWidget);
+
+    await tester.tap(find.text('Redemption & Value'));
+    await tester.pumpAndSettle();
+    expect(find.text('Point Monetary Valuation & Limits'), findsOneWidget);
+    expect(find.text('Points Expiry Policy'), findsOneWidget);
+
+    await tester.tap(find.text('VIP Membership Tiers'));
+    await tester.pumpAndSettle();
+    expect(find.text('VIP Membership Tier Customization'), findsOneWidget);
+
+    await tester.tap(find.textContaining('Customer Balances'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enrolled Customer Balances'), findsOneWidget);
+    await tester.tap(find.text('Adjust Points').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Apply Points Adjustment'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Transaction Audit Trail'));
+    await tester.tap(find.text('Transaction Audit Trail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Loyalty Transactions Audit Log'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Receipt & Display'));
+    await tester.tap(find.text('Receipt & Display'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thermal Receipt & Notification Customization'), findsOneWidget);
+
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  test('NavigationNotifier routes AppRoute.rewards to AppModule.books', () {
+    final notifier = NavigationNotifier();
+    notifier.setRoute(AppRoute.rewards);
+    expect(notifier.state.currentRoute, AppRoute.rewards);
+    expect(notifier.state.currentModule, AppModule.books);
+  });
+
+  testWidgets('CustomersPage hides Points Rules & Ratio and opens Statement, Monthly Bill, and Record Payment modals without overflow', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(body: CustomersPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('Customers & Udhaar Ledger'), findsOneWidget);
+    expect(find.text('Points Rules & Ratio'), findsNothing);
+    expect(find.text('Monthly Bill'), findsWidgets);
+    expect(find.text('View Ledger'), findsWidgets);
+
+    await tester.ensureVisible(find.text('View Ledger').first);
+    await tester.tap(find.text('View Ledger').first);
+    await tester.pumpAndSettle();
+    expect(find.text('OPENING BALANCE'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Monthly Bill').first);
+    await tester.tap(find.text('Monthly Bill').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Print Monthly Bill'), findsOneWidget);
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpAndSettle();
+    expect(find.text('Points Rules & Ratio'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('PurchaseInvoicePage renders Purchases Hub with Incoming Orders tab and zero overflow', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(body: PurchaseInvoicePage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('Purchases Hub'), findsOneWidget);
+    expect(find.text('Purchase Orders (PO)'), findsOneWidget);
+    expect(find.text('Incoming Orders (Supplier) (84)'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(360, 800);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

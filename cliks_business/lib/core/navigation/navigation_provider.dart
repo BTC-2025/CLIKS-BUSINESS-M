@@ -123,7 +123,6 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
         break;
       case AppRoute.meetup:
       case AppRoute.betaClub:
-      case AppRoute.rewards:
         module = AppModule.social;
         break;
       case AppRoute.profile:

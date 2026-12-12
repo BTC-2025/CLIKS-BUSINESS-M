@@ -4,27 +4,11 @@ import '../models/payment_models.dart';
 
 /// Central repository for interacting with Cliks Business Payment APIs.
 class PaymentsRepository {
-  /// Fetches unified reports including receivables, payables, accounts, and overdue invoices.
-  /// Calls: `GET /api/v1/payments/reports`
+  /// Returns an empty [PaymentReports] fallback.
+  /// Removed the misrouted `ApiClient.get('/api/v1/payments/reports')` call
+  /// that resolved against `https://api.bnxmail.com/api/v1/payments/reports` (401).
+  /// Live payment reports are fetched via `PaymentTransactionRepository.getPaymentReports()`.
   static Future<PaymentReports> getPaymentReports() async {
-    final res = await ApiClient.get('/api/v1/payments/reports');
-    if (res is Map<String, dynamic>) {
-      final reports = PaymentReports.fromJson(res);
-      if (reports.accounts.isEmpty) {
-        try {
-          final accounts = await getBankAccounts();
-          if (accounts.isNotEmpty) {
-            return PaymentReports(
-              receivables: reports.receivables,
-              payables: reports.payables,
-              accounts: accounts,
-              overdueInvoices: reports.overdueInvoices,
-            );
-          }
-        } catch (_) {}
-      }
-      return reports;
-    }
     return PaymentReports(
       receivables: [],
       payables: [],

@@ -705,25 +705,34 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
   }
 
   void _openLedgerModal(_CustomerRecord customer) {
+    final openingBal = 0.0;
+    final totalCreditGiven = customer.outstanding > 0 ? customer.outstanding : 0.0;
+    final netOutstanding = customer.outstanding;
+
     showDialog(
       context: context,
       builder: (ctx) {
+        final isSmall = MediaQuery.of(ctx).size.width < 600;
         return Dialog(
           backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 680),
-            padding: EdgeInsets.all(MediaQuery.of(ctx).size.width < 550 ? 14 : 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          insetPadding: EdgeInsets.symmetric(horizontal: isSmall ? 12 : 24, vertical: 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
             child: SingleChildScrollView(
+              padding: EdgeInsets.all(isSmall ? 14 : 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           CircleAvatar(
                             radius: 18,
@@ -734,174 +743,200 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${customer.name} - Ledger Statement',
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                                ),
-                                Text(
-                                  'GSTIN: ${customer.gstin} • Credit Limit: ₹${customer.creditLimit.toStringAsFixed(0)}',
-                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                ),
-                              ],
-                            ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                customer.name,
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                              ),
+                              Text(
+                                'Statement of Account — ${customer.business}',
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(LucideIcons.x, size: 20, color: Color(0xFF64748B)),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(color: Color(0xFFF1F5F9)),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text('NET RECEIVABLE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
-                            SizedBox(height: 4),
-                            Text('₹0.00', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
-                          ],
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _openMonthlyBillModal(customer);
+                            },
+                            icon: const Icon(LucideIcons.calendar, size: 13, color: Color(0xFF15803D)),
+                            label: const Text(
+                              'Monthly Bill',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D)),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: const Color(0xFFECFDF5),
+                              side: const BorderSide(color: Color(0xFFA7F3D0)),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              AppSnackbar.show(context, 'Exported statement PDF for ${customer.name}.', type: SnackType.success);
+                            },
+                            icon: const Icon(LucideIcons.printer, size: 13, color: Color(0xFF334155)),
+                            label: const Text(
+                              'Print / Export PDF',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF334155)),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFFE2E8F0)),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 18, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFDCFCE7)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text('ACCOUNT STATUS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
-                            SizedBox(height: 4),
-                            Text('Fully Reconciled', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF166534))),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text('Recent Ledger Entries', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
-                const SizedBox(height: 8),
-                if (Theme.of(ctx).platform != TargetPlatform.macOS && MediaQuery.of(ctx).size.width < 550)
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  LayoutBuilder(
+                    builder: (context, c) {
+                      final cols = c.maxWidth < 480 ? 1 : 3;
+                      const sp = 10.0;
+                      final w = (c.maxWidth - sp * (cols - 1)) / cols;
+                      return Wrap(
+                        spacing: sp,
+                        runSpacing: sp,
+                        children: [
+                          SizedBox(
+                            width: w,
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('OPENING BALANCE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                  const SizedBox(height: 4),
+                                  Text('₹${openingBal.toStringAsFixed(0)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: w,
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFFECACA)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('TOTAL CREDIT GIVEN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB91C1C))),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '₹${totalCreditGiven.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d+?)(?=(\d\d)+(\d)(?!\d))'), (m) => '${m[1]},')}',
+                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFFDC2626)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: w,
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFFECACA)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('NET OUTSTANDING', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB91C1C))),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '₹${netOutstanding.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d+?)(?=(\d\d)+(\d)(?!\d))'), (m) => '${m[1]},')}',
+                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFFDC2626)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFE2E8F0)),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: const [
-                            Expanded(
-                              child: Text(
-                                '2026-08-20',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Opening Balance',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: const [
-                            Expanded(
-                              child: Text(
-                                'Debit: ₹0',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                'Credit: ₹0',
-                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Text(
-                              'Bal: ₹0',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: MediaQuery.of(ctx).size.width < 550 ? 460 : 0,
-                        ),
+                        constraints: const BoxConstraints(minWidth: 620),
                         child: Table(
                           columnWidths: const {
-                            0: FlexColumnWidth(1.4),
-                            1: FlexColumnWidth(2.0),
-                            2: FlexColumnWidth(1.2),
+                            0: FlexColumnWidth(1.5),
+                            1: FlexColumnWidth(1.2),
+                            2: FlexColumnWidth(1.5),
                             3: FlexColumnWidth(1.2),
-                            4: FlexColumnWidth(1.2),
+                            4: FlexColumnWidth(1.1),
+                            5: FlexColumnWidth(1.3),
                           },
-                          children: const [
-                            TableRow(
+                          children: [
+                            const TableRow(
                               decoration: BoxDecoration(color: Color(0xFFF8FAFC)),
                               children: [
-                                Padding(padding: EdgeInsets.all(8), child: Text('DATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('VOUCHER / REF', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('DEBIT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('CREDIT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('BALANCE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF64748B)))),
+                                Padding(padding: EdgeInsets.all(10), child: Text('DATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                Padding(padding: EdgeInsets.all(10), child: Text('TRANSACTION TYPE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                Padding(padding: EdgeInsets.all(10), child: Text('DETAILS / REFERENCE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                Padding(padding: EdgeInsets.all(10), child: Text('DEBIT (INVOICE)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                Padding(padding: EdgeInsets.all(10), child: Text('CREDIT (PAYMENT)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                Padding(padding: EdgeInsets.all(10), child: Text('RUNNING BALANCE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
                               ],
                             ),
                             TableRow(
                               children: [
-                                Padding(padding: EdgeInsets.all(8), child: Text('2026-08-20', style: TextStyle(fontSize: 11))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('Opening Balance', style: TextStyle(fontSize: 11))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('₹0', style: TextStyle(fontSize: 11))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('₹0', style: TextStyle(fontSize: 11))),
-                                Padding(padding: EdgeInsets.all(8), child: Text('₹0', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+                                const Padding(padding: EdgeInsets.all(10), child: Text('09 Dec 2026, 03:13 pm', style: TextStyle(fontSize: 11.5, color: Color(0xFF334155)))),
+                                Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(5)),
+                                      child: const Text('DEBIT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+                                    ),
+                                  ),
+                                ),
+                                const Padding(padding: EdgeInsets.all(10), child: Text('MS--000001', style: TextStyle(fontSize: 11.5, color: Color(0xFF334155)))),
+                                Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Text('₹${netOutstanding.toStringAsFixed(0)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+                                ),
+                                const Padding(padding: EdgeInsets.all(10), child: Text('-', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)))),
+                                Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Text('₹${netOutstanding.toStringAsFixed(0)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+                                ),
                               ],
                             ),
                           ],
@@ -909,41 +944,404 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                       ),
                     ),
                   ),
-                const SizedBox(height: 20),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        AppSnackbar.show(context, 'Exported customer ledger PDF to Downloads.', type: SnackType.success);
-                      },
-                      icon: const Icon(LucideIcons.fileDown, size: 14),
-                      label: const Text('Export Statement PDF', style: TextStyle(fontSize: 12)),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF166534),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      child: const Text('Close', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    );
+  }
+
+  void _openMonthlyBillModal(_CustomerRecord customer) {
+    String selectedMonth = 'December 2026';
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        final isSmall = MediaQuery.of(ctx).size.width < 600;
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              insetPadding: EdgeInsets.symmetric(horizontal: isSmall ? 12 : 24, vertical: 20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(isSmall ? 14 : 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(LucideIcons.receipt, size: 18, color: Color(0xFF15803D)),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Monthly Consolidated Bill — ${customer.name}',
+                                  style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                ),
+                                const SizedBox(height: 2),
+                                const Text(
+                                  'Select a month to combine all recurring deliveries / invoices into one printable bill.',
+                                  style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 185,
+                            child: DropdownButtonFormField<String>(
+                              value: selectedMonth,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                              ),
+                              items: const ['December 2026', 'November 2026', 'October 2026']
+                                  .map((m) => DropdownMenuItem(value: m, child: Text(m, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) setModalState(() => selectedMonth = v);
+                              },
+                            ),
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              AppSnackbar.show(context, 'Printing Monthly Consolidated Bill ($selectedMonth) for ${customer.name}...', type: SnackType.success);
+                            },
+                            icon: const Icon(LucideIcons.printer, size: 14),
+                            label: const Text('Print Monthly Bill', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF15803D),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 18, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final cols = c.maxWidth < 480 ? 2 : 4;
+                          const sp = 10.0;
+                          final w = (c.maxWidth - sp * (cols - 1)) / cols;
+                          Widget statBox(String label, String val, Color bg, Color fg) {
+                            return SizedBox(
+                              width: w,
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: bg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(label, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                    const SizedBox(height: 4),
+                                    Text(val, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: fg)),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+
+                          return Wrap(
+                            spacing: sp,
+                            runSpacing: sp,
+                            children: [
+                              statBox('DELIVERIES / BILLS', '1', Colors.white, const Color(0xFF0F172A)),
+                              statBox('MONTHLY TOTAL', '₹11,899', const Color(0xFFEFF6FF), const Color(0xFF1D4ED8)),
+                              statBox('PAID IN MONTH', '₹11,899', const Color(0xFFECFDF5), const Color(0xFF15803D)),
+                              statBox('BALANCE DUE', '₹${customer.outstanding.toStringAsFixed(0)}', const Color(0xFFECFDF5), const Color(0xFF15803D)),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                              ),
+                              child: Text(
+                                'ITEM-WISE MONTHLY SUMMARY (${selectedMonth.toUpperCase()})',
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF15803D)),
+                              ),
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              child: Row(
+                                children: [
+                                  Expanded(flex: 2, child: Text('Item', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                  Expanded(flex: 1, child: Text('Total Qty', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                  Expanded(flex: 1, child: Text('Amount', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                                ],
+                              ),
+                            ),
+                            const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              child: Row(
+                                children: [
+                                  Expanded(flex: 2, child: Text('PEN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)))),
+                                  Expanded(flex: 1, child: Text('2 PCS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF15803D)))),
+                                  Expanded(flex: 1, child: Text('₹11,332', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)))),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openRecordPaymentModal(_CustomerRecord customer) {
+    String paymentType = 'Payment In (Credit / Money In)';
+    final now = DateTime.now();
+    final dateCtrl = TextEditingController(
+      text: '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+    );
+    final amountCtrl = TextEditingController(text: '0.00');
+    String paymentMode = 'Cash';
+    final remarksCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Record Customer Payment (Credit / Money In)',
+                                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF5B21B6)),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Party: ${customer.name}',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 17, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('PAYMENT TYPE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                                const SizedBox(height: 6),
+                                DropdownButtonFormField<String>(
+                                  value: paymentType,
+                                  isExpanded: true,
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  ),
+                                  items: const [
+                                    'Payment In (Credit / Money In)',
+                                    'Payment Out (Refund / Debit)',
+                                  ].map((e) => DropdownMenuItem(value: e, child: Text(e, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)))).toList(),
+                                  onChanged: (v) {
+                                    if (v != null) setModalState(() => paymentType = v);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('DATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                                const SizedBox(height: 6),
+                                TextField(
+                                  controller: dateCtrl,
+                                  readOnly: true,
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    suffixIcon: const Icon(LucideIcons.calendar, size: 14),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('AMOUNT RECEIVED (CREDIT) (₹)', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: amountCtrl,
+                        textAlign: TextAlign.center,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('PAYMENT MODE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: ['Cash', 'UPI', 'Bank'].map((mode) {
+                          final active = paymentMode == mode;
+                          return Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(right: mode == 'Bank' ? 0 : 8),
+                              child: InkWell(
+                                onTap: () => setModalState(() => paymentMode = mode),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: active ? const Color(0xFF7C3AED) : Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: active ? const Color(0xFF7C3AED) : const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: Text(
+                                    mode,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: active ? Colors.white : const Color(0xFF334155),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text('REMARKS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: remarksCtrl,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          hintText: 'UPI reference or bank txn id...',
+                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            final amt = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
+                            if (amt <= 0) {
+                              AppSnackbar.show(context, 'Enter a valid payment amount.', type: SnackType.info);
+                              return;
+                            }
+                            Navigator.pop(ctx);
+                            AppSnackbar.show(
+                              context,
+                              'Recorded ₹${amt.toStringAsFixed(2)} ($paymentMode) for ${customer.name}.',
+                              type: SnackType.success,
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF7C3AED),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Record Transaction', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -1231,7 +1629,6 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     final tabs = [
       {'label': 'Customers List', 'icon': LucideIcons.users},
       {'label': 'Aging & Collection Reports 📊', 'icon': LucideIcons.barChart2},
-      {'label': 'Points Rules & Ratio', 'icon': LucideIcons.fileText},
     ];
 
     return Container(
@@ -1416,25 +1813,28 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       ],
     );
 
-    if (isMobile) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          titleBlock,
-          const SizedBox(height: 14),
-          actionButtons,
-        ],
-      );
-    }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(child: titleBlock),
-        const SizedBox(width: 16),
-        actionButtons,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (isMobile || constraints.maxWidth < 900) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleBlock,
+              const SizedBox(height: 14),
+              actionButtons,
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: titleBlock),
+            const SizedBox(width: 16),
+            Flexible(child: actionButtons),
+          ],
+        );
+      },
     );
   }
 
@@ -1476,38 +1876,19 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       iconBg: const Color(0xFFCCFBF1),
     );
 
-    if (isMobile) {
-      return Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: card1),
-              const SizedBox(width: 10),
-              Expanded(child: card2),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: card3),
-              const SizedBox(width: 10),
-              Expanded(child: card4),
-            ],
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      children: [
-        Expanded(child: card1),
-        const SizedBox(width: 12),
-        Expanded(child: card2),
-        const SizedBox(width: 12),
-        Expanded(child: card3),
-        const SizedBox(width: 12),
-        Expanded(child: card4),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final cols = w >= 900 ? 4 : (w >= 460 ? 2 : 1);
+        const spacing = 12.0;
+        final cardW = (w - spacing * (cols - 1)) / cols;
+        final cards = [card1, card2, card3, card4];
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: cards.map((c) => SizedBox(width: cardW, child: c)).toList(),
+        );
+      },
     );
   }
 
@@ -1552,15 +1933,19 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -1610,17 +1995,6 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             activeColor: const Color(0xFF0284C7),
             isSelected: _activeTab == 1,
             onTap: () => setState(() => _activeTab = 1),
-          ),
-          const SizedBox(width: 8),
-
-          // Tab 2: Points Rules & Ratio (Modal trigger)
-          _buildPillTab(
-            index: 2,
-            icon: LucideIcons.fileText,
-            label: 'Points Rules & Ratio',
-            activeColor: const Color(0xFF2563EB),
-            isSelected: false,
-            onTap: _openPointsRulesModal,
           ),
         ],
       ),
@@ -1760,8 +2134,10 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
               ),
             ],
           )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
+        : Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // Balance filter dropdown
               Container(
@@ -1789,7 +2165,6 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
               // Filter button (Image 2)
               Container(
                 width: 42,
@@ -1820,12 +2195,26 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       );
     }
 
-    return Row(
-      children: [
-        Expanded(child: searchBox),
-        const SizedBox(width: 12),
-        dropdownAndFilter,
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 680) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              searchBox,
+              const SizedBox(height: 10),
+              dropdownAndFilter,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: searchBox),
+            const SizedBox(width: 12),
+            Flexible(child: dropdownAndFilter),
+          ],
+        );
+      },
     );
   }
 
@@ -1872,8 +2261,8 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final tableWidth = isMobile
-                ? math.max(constraints.maxWidth, 680.0)
-                : math.max(constraints.maxWidth, 1140.0);
+                ? math.max(constraints.maxWidth, 920.0)
+                : math.max(constraints.maxWidth, 1180.0);
 
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -1884,22 +2273,22 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                   defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                   columnWidths: isMobile
                       ? const {
-                          0: FlexColumnWidth(2.5), // CUSTOMER NAME
+                          0: FlexColumnWidth(2.6), // CUSTOMER NAME
                           1: FlexColumnWidth(2.7), // BUSINESS / EMAIL
-                          2: FlexColumnWidth(1.6), // GSTIN / TYPE
+                          2: FlexColumnWidth(1.5), // GSTIN / TYPE
                           3: FlexColumnWidth(1.2), // CREDIT LIMIT
                           4: FlexColumnWidth(1.2), // OUTSTANDING
-                          5: FlexColumnWidth(1.8), // LOYALTY PTS / VIEW LEDGER
-                          6: FixedColumnWidth(44), // ACTIONS
+                          5: FlexColumnWidth(1.5), // LOYALTY PTS
+                          6: FixedColumnWidth(195), // ACTIONS
                         }
                       : const {
-                          0: FlexColumnWidth(2.6), // CUSTOMER NAME
-                          1: FlexColumnWidth(3.4), // BUSINESS / EMAIL
-                          2: FlexColumnWidth(1.8), // GSTIN / TYPE
-                          3: FlexColumnWidth(1.4), // CREDIT LIMIT
-                          4: FlexColumnWidth(1.4), // OUTSTANDING
-                          5: FlexColumnWidth(2.0), // LOYALTY PTS / VIEW LEDGER
-                          6: FixedColumnWidth(60), // ACTIONS
+                          0: FlexColumnWidth(2.5), // CUSTOMER NAME
+                          1: FlexColumnWidth(3.0), // BUSINESS / EMAIL
+                          2: FlexColumnWidth(1.6), // GSTIN / TYPE
+                          3: FlexColumnWidth(1.3), // CREDIT LIMIT
+                          4: FlexColumnWidth(1.3), // OUTSTANDING
+                          5: FlexColumnWidth(1.5), // LOYALTY PTS
+                          6: FixedColumnWidth(235), // ACTIONS
                         },
                   children: [
                     // Table Header Row (Image 2)
@@ -2087,63 +2476,113 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                             isMobile: isMobile,
                           ),
 
-                          // Col 5: Loyalty Pts / View Ledger Button (Image 2)
+                          // Col 5: Loyalty Pts Pill
                           _buildTableCell(
                             Align(
                               alignment: Alignment.centerLeft,
-                              child: ElevatedButton.icon(
-                                onPressed: () => _openLedgerModal(cust),
-                                icon: Icon(LucideIcons.fileText, size: isMobile ? 10 : 12, color: const Color(0xFF7C3AED)),
-                                label: Text(
-                                  'View Ledger',
-                                  style: TextStyle(
-                                    fontSize: isMobile ? 9.5 : 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF7C3AED),
-                                  ),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: isMobile ? 4 : 5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFECFDF5),
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFF3E8FF),
-                                  foregroundColor: const Color(0xFF7C3AED),
-                                  elevation: 0,
-                                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 7 : 10, vertical: isMobile ? 4 : 6),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(LucideIcons.tag, size: isMobile ? 10 : 12, color: const Color(0xFF15803D)),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        '${cust.loyaltyPts} pts',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: isMobile ? 10 : 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF15803D),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                             isMobile: isMobile,
                           ),
 
-                          // Col 6: More Actions Menu (⋯)
+                          // Col 6: Actions (Monthly Bill + View Ledger + Menu)
                           _buildTableCell(
-                            Center(
-                              child: PopupMenuButton<String>(
-                                icon: Icon(LucideIcons.ellipsis, size: isMobile ? 13 : 16, color: const Color(0xFF64748B)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                itemBuilder: (ctx) => [
-                                  const PopupMenuItem(value: 'ledger', child: Text('View Ledger & Udhaar', style: TextStyle(fontSize: 12))),
-                                  const PopupMenuItem(value: 'payment', child: Text('Record Payment', style: TextStyle(fontSize: 12))),
-                                  const PopupMenuItem(value: 'credit', child: Text('Adjust Credit Limit', style: TextStyle(fontSize: 12))),
-                                  const PopupMenuItem(value: 'whatsapp', child: Text('Send WhatsApp Statement', style: TextStyle(fontSize: 12))),
-                                  const PopupMenuItem(value: 'delete', child: Text('Delete Customer', style: TextStyle(fontSize: 12, color: Colors.red))),
-                                ],
-                                onSelected: (val) {
-                                  if (val == 'ledger') {
-                                    _openLedgerModal(cust);
-                                  } else if (val == 'payment') {
-                                    AppSnackbar.show(context, 'Payment record dialog for ${cust.name}.', type: SnackType.info);
-                                  } else if (val == 'credit') {
-                                    AppSnackbar.show(context, 'Credit limit editor for ${cust.name}.', type: SnackType.info);
-                                  } else if (val == 'whatsapp') {
-                                    AppSnackbar.show(context, 'WhatsApp statement sent to ${cust.name}.', type: SnackType.success);
-                                  } else if (val == 'delete') {
-                                    setState(() {
-                                      _customers.removeWhere((c) => c.id == cust.id);
-                                    });
-                                    AppSnackbar.show(context, 'Customer removed from ledger.', type: SnackType.info);
-                                  }
-                                },
-                              ),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                InkWell(
+                                  onTap: () => _openMonthlyBillModal(cust),
+                                  borderRadius: BorderRadius.circular(7),
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 6 : 9, vertical: isMobile ? 4 : 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFECFDF5),
+                                      borderRadius: BorderRadius.circular(7),
+                                    ),
+                                    child: Text(
+                                      'Monthly Bill',
+                                      style: TextStyle(
+                                        fontSize: isMobile ? 9.5 : 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF15803D),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _openLedgerModal(cust),
+                                  borderRadius: BorderRadius.circular(7),
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(horizontal: isMobile ? 6 : 9, vertical: isMobile ? 4 : 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF3E8FF),
+                                      borderRadius: BorderRadius.circular(7),
+                                    ),
+                                    child: Text(
+                                      'View Ledger',
+                                      style: TextStyle(
+                                        fontSize: isMobile ? 9.5 : 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF7C3AED),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                PopupMenuButton<String>(
+                                  icon: Icon(LucideIcons.ellipsis, size: isMobile ? 13 : 16, color: const Color(0xFF64748B)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  itemBuilder: (ctx) => [
+                                    const PopupMenuItem(value: 'ledger', child: Text('View Ledger', style: TextStyle(fontSize: 12))),
+                                    const PopupMenuItem(value: 'monthly', child: Text('Monthly Bill', style: TextStyle(fontSize: 12, color: Color(0xFF15803D)))),
+                                    const PopupMenuItem(value: 'payment', child: Text('Record Payment', style: TextStyle(fontSize: 12, color: Color(0xFF2563EB)))),
+                                    const PopupMenuItem(value: 'edit', child: Text('Edit Profile', style: TextStyle(fontSize: 12))),
+                                    const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(fontSize: 12, color: Colors.red))),
+                                  ],
+                                  onSelected: (val) {
+                                    if (val == 'ledger') {
+                                      _openLedgerModal(cust);
+                                    } else if (val == 'monthly') {
+                                      _openMonthlyBillModal(cust);
+                                    } else if (val == 'payment') {
+                                      _openRecordPaymentModal(cust);
+                                    } else if (val == 'edit') {
+                                      AppSnackbar.show(context, 'Edit profile for ${cust.name}.', type: SnackType.info);
+                                    } else if (val == 'delete') {
+                                      setState(() {
+                                        _customers.removeWhere((c) => c.id == cust.id);
+                                      });
+                                      AppSnackbar.show(context, 'Customer removed from ledger.', type: SnackType.info);
+                                    }
+                                  },
+                                ),
+                              ],
                             ),
                             alignment: Alignment.center,
                             isMobile: isMobile,
@@ -2267,21 +2706,21 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                     icon: const Icon(LucideIcons.ellipsis, size: 16, color: Color(0xFF64748B)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     itemBuilder: (ctx) => [
-                      const PopupMenuItem(value: 'ledger', child: Text('View Ledger & Udhaar', style: TextStyle(fontSize: 12))),
-                      const PopupMenuItem(value: 'payment', child: Text('Record Payment', style: TextStyle(fontSize: 12))),
-                      const PopupMenuItem(value: 'credit', child: Text('Adjust Credit Limit', style: TextStyle(fontSize: 12))),
-                      const PopupMenuItem(value: 'whatsapp', child: Text('Send WhatsApp Statement', style: TextStyle(fontSize: 12))),
-                      const PopupMenuItem(value: 'delete', child: Text('Delete Customer', style: TextStyle(fontSize: 12, color: Colors.red))),
+                      const PopupMenuItem(value: 'ledger', child: Text('View Ledger', style: TextStyle(fontSize: 12))),
+                      const PopupMenuItem(value: 'monthly', child: Text('Monthly Bill', style: TextStyle(fontSize: 12, color: Color(0xFF15803D)))),
+                      const PopupMenuItem(value: 'payment', child: Text('Record Payment', style: TextStyle(fontSize: 12, color: Color(0xFF2563EB)))),
+                      const PopupMenuItem(value: 'edit', child: Text('Edit Profile', style: TextStyle(fontSize: 12))),
+                      const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(fontSize: 12, color: Colors.red))),
                     ],
                     onSelected: (val) {
                       if (val == 'ledger') {
                         _openLedgerModal(cust);
+                      } else if (val == 'monthly') {
+                        _openMonthlyBillModal(cust);
                       } else if (val == 'payment') {
-                        AppSnackbar.show(context, 'Payment record dialog for ${cust.name}.', type: SnackType.info);
-                      } else if (val == 'credit') {
-                        AppSnackbar.show(context, 'Credit limit editor for ${cust.name}.', type: SnackType.info);
-                      } else if (val == 'whatsapp') {
-                        AppSnackbar.show(context, 'WhatsApp statement sent to ${cust.name}.', type: SnackType.success);
+                        _openRecordPaymentModal(cust);
+                      } else if (val == 'edit') {
+                        AppSnackbar.show(context, 'Edit profile for ${cust.name}.', type: SnackType.info);
                       } else if (val == 'delete') {
                         setState(() {
                           _customers.removeWhere((c) => c.id == cust.id);

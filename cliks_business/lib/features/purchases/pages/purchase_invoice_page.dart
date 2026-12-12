@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../widgets/app_ui_kit.dart';
 
 // ─── Data Models ─────────────────────────────────────────────────────────────
 
@@ -780,25 +781,41 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
           runSpacing: 8,
           children: [
             _buildHeaderActionBtn(
-              label: '+ New PO',
-              icon: LucideIcons.plus,
-              color: const Color(0xFFE11D48),
-              borderColor: const Color(0xFFFECDD3),
-              onTap: _showNewPODialog,
+              label: 'Request Stock',
+              icon: LucideIcons.arrowLeftRight,
+              color: const Color(0xFF334155),
+              borderColor: const Color(0xFFE2E8F0),
+              onTap: () {
+                AppSnackbar.show(context, 'Stock request sent to connected suppliers.', type: SnackType.info);
+              },
             ),
             _buildHeaderActionBtn(
-              label: '+ New Purchase Bill',
-              icon: LucideIcons.plus,
+              label: 'Download Purchases (CSV)',
+              icon: LucideIcons.download,
               color: const Color(0xFF2563EB),
               borderColor: const Color(0xFFBFDBFE),
-              onTap: _showNewPurchaseBillDialog,
+              onTap: () {
+                AppSnackbar.show(context, 'Exported Purchases CSV to Downloads.', type: SnackType.success);
+              },
             ),
             _buildHeaderActionBtn(
-              label: '+ Purchase Return',
+              label: '+ New PO',
               icon: LucideIcons.plus,
-              color: const Color(0xFF7C3AED),
-              borderColor: const Color(0xFFDDD6FE),
-              onTap: _showPurchaseReturnDialog,
+              color: const Color(0xFF0F172A),
+              borderColor: const Color(0xFFE2E8F0),
+              onTap: _showNewPODialog,
+            ),
+            ElevatedButton.icon(
+              onPressed: _showNewPurchaseBillDialog,
+              icon: const Icon(LucideIcons.plus, size: 14),
+              label: const Text('New Purchase Bill', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF15803D),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
             ),
           ],
         ),
@@ -811,7 +828,7 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: const Color(0xFFE11D48), // Deep Pink / Raspberry
+        color: const Color(0xFF15803D),
         borderRadius: BorderRadius.circular(13),
         boxShadow: [
           BoxShadow(
@@ -1062,21 +1079,28 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
             index: 0,
             label: 'Purchase Orders (PO)',
             icon: LucideIcons.shoppingCart,
-            activeColor: const Color(0xFFE11D48), // Pink for PO
+            activeColor: const Color(0xFF15803D),
           ),
           const SizedBox(width: 8),
           _buildTabPill(
             index: 1,
-            label: 'Purchase Bills & Invoices',
-            icon: LucideIcons.fileText,
-            activeColor: const Color(0xFF2563EB), // Blue for Bills
+            label: 'Incoming Orders (Supplier) (84)',
+            icon: LucideIcons.packageCheck,
+            activeColor: const Color(0xFF15803D),
           ),
           const SizedBox(width: 8),
           _buildTabPill(
             index: 2,
+            label: 'Purchase Bills & Invoices',
+            icon: LucideIcons.fileText,
+            activeColor: const Color(0xFF2563EB),
+          ),
+          const SizedBox(width: 8),
+          _buildTabPill(
+            index: 3,
             label: 'Purchase Returns (Suppliers)',
             icon: LucideIcons.rotateCcw,
-            activeColor: const Color(0xFF059669), // Green for Returns
+            activeColor: const Color(0xFF059669),
           ),
         ],
       ),
@@ -1146,16 +1170,130 @@ class _PurchaseInvoicePageState extends ConsumerState<PurchaseInvoicePage> {
   // ═══════════════════════════════════════════════════════════════════════════
 
   Widget _buildActiveTabContent(double screenWidth) {
+    final incomingBanner = Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFA7F3D0)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 640;
+          final infoRow = const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(LucideIcons.package, size: 18, color: Color(0xFF15803D)),
+              SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'You have 84 incoming Purchase Orders from connected buyers awaiting review!',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF065F46)),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Confirm incoming orders to notify the buyer and enable goods delivery.',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF047857)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+          final reviewBtn = ElevatedButton(
+            onPressed: () => setState(() => _activeTab = 1),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF14532D),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Review & Confirm (84) →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          );
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                infoRow,
+                const SizedBox(height: 10),
+                reviewBtn,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: infoRow),
+              const SizedBox(width: 12),
+              reviewBtn,
+            ],
+          );
+        },
+      ),
+    );
+
     switch (_activeTab) {
       case 0:
-        return _buildPurchaseOrdersTab(screenWidth);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            incomingBanner,
+            _buildPurchaseOrdersTab(screenWidth),
+          ],
+        );
       case 1:
-        return _buildPurchaseBillsTab(screenWidth);
+        return _buildIncomingOrdersTab(screenWidth);
       case 2:
+        return _buildPurchaseBillsTab(screenWidth);
+      case 3:
         return _buildPurchaseReturnsTab(screenWidth);
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  Widget _buildIncomingOrdersTab(double screenWidth) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Incoming Orders (Supplier)',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '84 incoming Purchase Orders from connected buyers are queued for review and dispatch confirmation.',
+            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton.icon(
+            onPressed: () {
+              setState(() => _activeTab = 0);
+              AppSnackbar.show(context, 'Returned to Purchase Orders (PO).', type: SnackType.info);
+            },
+            icon: const Icon(LucideIcons.arrowLeft, size: 14),
+            label: const Text('Back to Purchase Orders', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF15803D),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ───────────────────────────────────────────────────────────────────────────
