@@ -10,6 +10,7 @@ import '../../../data/models/payment_models.dart';
 import '../../../data/repositories/payments_repository.dart';
 import '../../../widgets/app_ui_kit.dart';
 import '../../../widgets/bento/bento.dart';
+import '../providers/accounting_provider.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // DATA MODELS FOR BENTO ACCOUNTING DASHBOARD
@@ -148,7 +149,9 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
 
   List<Map<String, dynamic>> _invoicesList = [];
   List<PaymentTransaction> _receivableTxns = [];
+  List<PaymentTransaction> _payableTxns = [];
   OutstandingStats? _outstandingStats;
+  int? _cashBankShowLimit = 3; // 3, 6, or null (All)
 
   Future<void> _fetchReceivablesData() async {
     if (mounted) setState(() => _isLoadingReceivables = true);
@@ -182,6 +185,7 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
       setState(() {
         _invoicesList = mappedInvoices;
         _receivableTxns = reports.receivables;
+        _payableTxns = reports.payables;
         _outstandingStats = stats;
         _rpLastUpdated = DateTime.now();
         _isLoadingReceivables = false;
@@ -2417,7 +2421,7 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
       onTap: () => _openAddBankModal(context),
       borderRadius: BorderRadius.circular(isMobile ? 12 : 14),
       child: Container(
-        height: isMobile ? 64 : 84,
+        constraints: BoxConstraints(minHeight: isMobile ? 64 : 84),
         alignment: Alignment.center,
         padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 16, vertical: isMobile ? 8 : 12),
         decoration: BoxDecoration(
@@ -2425,14 +2429,32 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
           borderRadius: BorderRadius.circular(isMobile ? 12 : 14),
           border: Border.all(color: const Color(0xFFFECDD3)),
         ),
-        child: Text(
-          'ADD NEW BANK',
-          style: TextStyle(
-            fontSize: isMobile ? 12 : 13.5,
-            fontWeight: FontWeight.w800,
-            color: const Color(0xFFDC2626),
-            letterSpacing: 0.5,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              '+ ADD NEW BANK (${_bankAccounts.length}/10)',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: isMobile ? 11.5 : 13,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFFDC2626),
+                letterSpacing: 0.3,
+              ),
+            ),
+            const SizedBox(height: 2),
+            const Text(
+              'Limit: 5-10 accounts',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF94A3B8),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -2492,32 +2514,144 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
       );
     }
 
-    // Bank Accounts Grid (Cards 1 and 2 in Image 1)
-    Widget bankCardsGrid;
-    if (screenWidth >= 850) {
-      bankCardsGrid = Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (int i = 0; i < _bankAccounts.length; i++) ...[
-            if (i > 0) const SizedBox(width: 16),
-            Expanded(child: _buildBankAccountCard(_bankAccounts[i], i == 0, isMobile)),
+    // Accounts Overview Header Bar + Show: [3] [6] [All] (Image 4)
+    final visibleAccounts = _cashBankShowLimit == null
+        ? _bankAccounts
+        : _bankAccounts.take(_cashBankShowLimit!).toList();
+
+    final accountsHeaderBar = Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Accounts Overview',
+              style: TextStyle(
+                fontSize: isMobile ? 14 : 15.5,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Text(
+                '${_bankAccounts.length} Total',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF475569),
+                ),
+              ),
+            ),
           ],
-        ],
-      );
-    } else {
-      bankCardsGrid = Column(
-        children: [
-          for (int i = 0; i < _bankAccounts.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            _buildBankAccountCard(_bankAccounts[i], i == 0, isMobile),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Show:',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(width: 6),
+            for (final opt in [(3, '3'), (6, '6'), (null, 'All')]) ...[
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: InkWell(
+                  onTap: () => setState(() => _cashBankShowLimit = opt.$1),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: _cashBankShowLimit == opt.$1
+                          ? const Color(0xFFEEF2FF)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: _cashBankShowLimit == opt.$1
+                            ? const Color(0xFF6366F1)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Text(
+                      opt.$2,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _cashBankShowLimit == opt.$1
+                            ? const Color(0xFF4F46E5)
+                            : const Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
-      );
-    }
+        ),
+      ],
+    );
+
+    // Responsive 3-column Bank Accounts Grid (Image 4)
+    final bankCardsGrid = visibleAccounts.isEmpty
+        ? Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: const Center(
+              child: Text(
+                'No bank or cash accounts added yet.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+              ),
+            ),
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 900
+                  ? 3
+                  : (constraints.maxWidth >= 560 ? 2 : 1);
+              final spacing = 14.0;
+              final cardWidth = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  for (int i = 0; i < visibleAccounts.length; i++)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _buildBankAccountCard(visibleAccounts[i], i == 0, isMobile),
+                    ),
+                ],
+              );
+            },
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [subCardsLayout, SizedBox(height: isMobile ? 14 : 22), bankCardsGrid],
+      children: [
+        subCardsLayout,
+        SizedBox(height: isMobile ? 14 : 20),
+        SizedBox(width: double.infinity, child: accountsHeaderBar),
+        SizedBox(height: isMobile ? 10 : 14),
+        bankCardsGrid,
+      ],
     );
   }
 
@@ -5807,11 +5941,9 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
     }
 
     final profiles = profilesMap.values.toList();
-    if (_selectedCustomerProfileName == null && profiles.isNotEmpty) {
-      _selectedCustomerProfileName = profiles.first['name'] as String;
-    } else if (_selectedCustomerProfileName != null &&
+    if (_selectedCustomerProfileName != null &&
         !profilesMap.containsKey(_selectedCustomerProfileName)) {
-      _selectedCustomerProfileName = profiles.isNotEmpty ? profiles.first['name'] as String : null;
+      _selectedCustomerProfileName = null;
     }
 
     final selectedProfile = _selectedCustomerProfileName != null
@@ -5827,6 +5959,7 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
           onPressed: () {
             setState(() {
               _showAllPartyView = false;
+              _selectedCustomerProfileName = null;
             });
           },
           icon: const Icon(LucideIcons.arrowLeft, size: 14, color: Color(0xFF0F5B2E)),
@@ -6066,7 +6199,6 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
                   onPressed: () {
                     setState(() {
                       _selectedCustomerProfileName = null;
-                      _showAllPartyView = false;
                     });
                   },
                   style: OutlinedButton.styleFrom(
@@ -6248,6 +6380,154 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
       );
     }
 
+    if (detailCard == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          headerBar,
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 900
+                  ? 3
+                  : (constraints.maxWidth >= 560 ? 2 : 1);
+              final spacing = 14.0;
+              final cardWidth = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: profiles.map((p) {
+                  final name = p['name'] as String;
+                  final contact = p['contact'] as String;
+                  final outstanding = p['outstanding'] as double;
+                  final invCount = p['invoiceCount'] as int;
+                  final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+
+                  return SizedBox(
+                    width: cardWidth,
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedCustomerProfileName = name),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: const Color(0xFF4F46E5),
+                                  child: Text(
+                                    initial,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                      Text(
+                                        contact,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'OUTSTANDING',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF94A3B8),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '₹${_formatIndianCurrency(outstanding)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFFDC2626),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    const Text(
+                                      'TOTAL INVOICED',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF94A3B8),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '$invCount Invoices',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -6259,17 +6539,15 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
             children: [
               Expanded(flex: 4, child: listColumn),
               const SizedBox(width: 20),
-              if (detailCard != null) Expanded(flex: 6, child: detailCard),
+              Expanded(flex: 6, child: detailCard),
             ],
           )
         else
           Column(
             children: [
               listColumn,
-              if (detailCard != null) ...[
-                const SizedBox(height: 16),
-                detailCard,
-              ],
+              const SizedBox(height: 16),
+              detailCard,
             ],
           ),
       ],
@@ -7336,115 +7614,419 @@ class _AccountingPageState extends ConsumerState<AccountingPage> {
   // TAB 3: EXPENSES
   // ══════════════════════════════════════════════════════════════════════════
   Widget _buildExpensesTab(bool isMobile) {
-    final bentoCard = _buildBentoSectionCard(
-      title: 'Operational Expense Categories',
-      total: '₹9,88,56,717.40',
-      accentColor: const Color(0xFFEF4444),
-      isMobile: isMobile,
-      items: [
-        {
-          'label': 'Rent & Facility Management',
-          'value': '₹1,50,00,000.00',
-          'pct': 0.15,
-        },
-        {
-          'label': 'Electricity, Water & Utilities',
-          'value': '₹28,56,717.40',
-          'pct': 0.03,
-        },
-        {
-          'label': 'Staff Payroll & Retainers',
-          'value': '₹5,60,00,000.00',
-          'pct': 0.57,
-        },
-        {
-          'label': 'Logistics, Freight & Delivery',
-          'value': '₹1,80,00,000.00',
-          'pct': 0.18,
-        },
-        {
-          'label': 'Marketing & Brand Promotion',
-          'value': '₹70,00,000.00',
-          'pct': 0.07,
-        },
-      ],
+    final entries = ref.watch(accountingEntriesProvider);
+    final expenseEntries = entries.where((e) => e.entryType == 'Expense').toList();
+
+    final List<Map<String, dynamic>> rows = [];
+    for (final e in expenseEntries) {
+      rows.add({
+        'category': e.category,
+        'description': e.title,
+        'date': e.date,
+        'status': 'Posted',
+        'amount': e.amount,
+      });
+    }
+    for (final p in _payableTxns) {
+      final dt = p.createdAt;
+      final dtStr = dt != null
+          ? '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}'
+          : '—';
+      rows.add({
+        'category': p.paymentMode.isNotEmpty ? p.paymentMode : 'Inventory Purchases',
+        'description': p.partyName.isNotEmpty ? 'Payment to ${p.partyName}' : 'Supplier Payment',
+        'date': dtStr,
+        'status': p.status.isNotEmpty ? p.status : 'Paid',
+        'amount': p.amount,
+      });
+    }
+
+    double totalMtd = 0.0;
+    double operatingCosts = 0.0;
+    double payablesBalance = _outstandingStats?.payables ?? 0.0;
+    final Map<String, double> catTotals = {};
+
+    for (final r in rows) {
+      final amt = (r['amount'] as num).toDouble();
+      final cat = r['category'].toString();
+      final status = r['status'].toString().toLowerCase();
+      totalMtd += amt;
+      if (cat.toLowerCase().contains('purchase') || status == 'pending') {
+        if (_outstandingStats == null || _outstandingStats!.payables == 0) {
+          payablesBalance += amt;
+        }
+      } else {
+        operatingCosts += amt;
+      }
+      catTotals[cat] = (catTotals[cat] ?? 0.0) + amt;
+    }
+
+    String topCategory = '—';
+    double topCatVal = -1;
+    catTotals.forEach((k, v) {
+      if (v > topCatVal) {
+        topCatVal = v;
+        topCategory = k;
+      }
+    });
+
+    final summaryCards = [
+      _buildExpenseSummaryKpiCard(
+        title: 'TOTAL MTD',
+        value: '₹${_formatIndianCurrency(totalMtd)}',
+        icon: LucideIcons.trendingDown,
+        iconBg: const Color(0xFFFFF1F2),
+        iconColor: const Color(0xFFE11D48),
+      ),
+      _buildExpenseSummaryKpiCard(
+        title: 'OPERATING COSTS',
+        value: '₹${_formatIndianCurrency(operatingCosts)}',
+        icon: LucideIcons.layers,
+        iconBg: const Color(0xFFECFDF5),
+        iconColor: const Color(0xFF059669),
+      ),
+      _buildExpenseSummaryKpiCard(
+        title: 'TOP EXPENSE CAT.',
+        value: topCategory,
+        icon: LucideIcons.building2,
+        iconBg: const Color(0xFFEEF2FF),
+        iconColor: const Color(0xFF6366F1),
+      ),
+      _buildExpenseSummaryKpiCard(
+        title: 'PAYABLES BALANCE',
+        value: '₹${_formatIndianCurrency(payablesBalance)}',
+        icon: LucideIcons.wallet,
+        iconBg: const Color(0xFFFFF7ED),
+        iconColor: const Color(0xFFD97706),
+      ),
+    ];
+
+    final kpiRow = LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 760) {
+          return Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: summaryCards[0]),
+                  const SizedBox(width: 10),
+                  Expanded(child: summaryCards[1]),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: summaryCards[2]),
+                  const SizedBox(width: 10),
+                  Expanded(child: summaryCards[3]),
+                ],
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: summaryCards[0]),
+            const SizedBox(width: 12),
+            Expanded(child: summaryCards[1]),
+            const SizedBox(width: 12),
+            Expanded(child: summaryCards[2]),
+            const SizedBox(width: 12),
+            Expanded(child: summaryCards[3]),
+          ],
+        );
+      },
     );
 
-    if (!isMobile) return bentoCard;
+    final tableCard = Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: isMobile
+          ? Column(
+              children: rows.isEmpty
+                  ? const [
+                      Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Text(
+                          'No expense entries logged yet.',
+                          style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                        ),
+                      ),
+                    ]
+                  : rows.map((r) {
+                      final status = r['status'].toString();
+                      final statusColor = status.toLowerCase() == 'paid'
+                          ? const Color(0xFF059669)
+                          : (status.toLowerCase() == 'pending'
+                              ? const Color(0xFFD97706)
+                              : const Color(0xFF475569));
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: const BoxDecoration(
+                          border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEEF2FF),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    r['category'].toString(),
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF4F46E5),
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '₹${_formatIndianCurrency((r['amount'] as num).toDouble())}',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              r['description'].toString(),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  r['date'].toString(),
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                ),
+                                Text(
+                                  status,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+            )
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final tableWidth = math.max(constraints.maxWidth, 680.0);
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF8FAFC),
+                            border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                          ),
+                          child: const Row(
+                            children: [
+                              Expanded(flex: 22, child: Text('EXPENSE CATEGORY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                              Expanded(flex: 32, child: Text('DESCRIPTION', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                              Expanded(flex: 16, child: Text('DATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                              Expanded(flex: 14, child: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                              Expanded(flex: 16, child: Text('AMOUNT', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                            ],
+                          ),
+                        ),
+                        if (rows.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 40),
+                            child: Text(
+                              'No expense entries logged yet.',
+                              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                            ),
+                          )
+                        else
+                          ...rows.map((r) {
+                            final status = r['status'].toString();
+                            final statusColor = status.toLowerCase() == 'paid'
+                                ? const Color(0xFF059669)
+                                : (status.toLowerCase() == 'pending'
+                                    ? const Color(0xFFD97706)
+                                    : const Color(0xFF475569));
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                              decoration: const BoxDecoration(
+                                border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    flex: 22,
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEEF2FF),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          r['category'].toString(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF4F46E5),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 32,
+                                    child: Text(
+                                      r['description'].toString(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 16,
+                                    child: Text(
+                                      r['date'].toString(),
+                                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 14,
+                                    child: Text(
+                                      status,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: statusColor,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 16,
+                                    child: Text(
+                                      '₹${_formatIndianCurrency((r['amount'] as num).toDouble())}',
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
-            ),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x12000000),
-                blurRadius: 8,
-                offset: Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(LucideIcons.trendingDown, color: Colors.white, size: 16),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Dedicated Expenses Section',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      'Manage claims, recurring subscriptions & budgets',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        fontSize: 10.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton.icon(
-                onPressed: () => ref.read(navigationProvider.notifier).setRoute(AppRoute.expenses),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF166534),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  elevation: 0,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-                ),
-                icon: const Icon(LucideIcons.arrowRight, size: 12),
-                label: const Text('Open', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        ),
-        bentoCard,
+        kpiRow,
+        const SizedBox(height: 16),
+        tableCard,
       ],
+    );
+  }
+
+  Widget _buildExpenseSummaryKpiCard({
+    required String title,
+    required String value,
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF64748B),
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(icon, size: 16, color: iconColor),
+          ),
+        ],
+      ),
     );
   }
 

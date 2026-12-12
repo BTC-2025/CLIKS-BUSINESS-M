@@ -811,80 +811,107 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        // Magenta icon container
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: const Color(0xFFE11D48),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(
-            LucideIcons.trendingUp,
-            color: Colors.white,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 14),
-        // Title & subtitle
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
-              Text(
-                'Expenses & Operational Costs',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                  letterSpacing: -0.3,
-                ),
-              ),
-              SizedBox(height: 3),
-              Text(
-                'Add operational spendings, manage departmental budgets, track GST Input Tax Credit (ITC), automate recurring bills, and process staff reimbursement claims.',
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final actions = Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _buildHeaderActionButton(
+              label: 'Lodge Staff Claim',
+              icon: LucideIcons.user,
+              color: const Color(0xFFBE185D),
+              borderColor: const Color(0xFFFDA4AF),
+              bgColor: const Color(0xFFFFF1F2),
+              onPressed: _openLodgeStaffClaimDialog,
+            ),
+            ElevatedButton.icon(
+              onPressed: _openRecordExpenseDialog,
+              icon: const Icon(LucideIcons.plus, size: 14),
+              label: const Text(
+                'Record Expense',
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.1,
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        // Top right action buttons (Image 1 & 2)
-        _buildHeaderActionButton(
-          label: 'Lodge Staff Claim',
-          icon: LucideIcons.user,
-          color: const Color(0xFFBE185D),
-          borderColor: const Color(0xFFFDA4AF),
-          bgColor: const Color(0xFFFFF1F2),
-          onPressed: _openLodgeStaffClaimDialog,
-        ),
-        const SizedBox(width: 12),
-        ElevatedButton.icon(
-          onPressed: _openRecordExpenseDialog,
-          icon: const Icon(LucideIcons.plus, size: 14),
-          label: const Text(
-            'Record Expense',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.1,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFBE185D),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
             ),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFBE185D),
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        ),
-      ],
+          ],
+        );
+
+        final titlePart = Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE11D48),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                LucideIcons.trendingUp,
+                color: Colors.white,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Expenses & Operational Costs',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  SizedBox(height: 3),
+                  Text(
+                    'Add operational spendings, manage departmental budgets, track GST Input Tax Credit (ITC), automate recurring bills, and process staff reimbursement claims.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+
+        if (constraints.maxWidth < 760) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titlePart,
+              const SizedBox(height: 12),
+              actions,
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: titlePart),
+            const SizedBox(width: 16),
+            actions,
+          ],
+        );
+      },
     );
   }
 
@@ -1255,7 +1282,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   onChanged: (_) => setState(() {}),
                   style: TextStyle(fontSize: isMobile ? 12 : 13, color: const Color(0xFF0F172A)),
                   decoration: InputDecoration(
-                    hintText: 'Search any column (date, payee, amour',
+                    hintText: 'Search any column (date, payee, amount)...',
                     hintStyle: TextStyle(fontSize: isMobile ? 11.5 : 12.5, color: const Color(0xFF94A3B8)),
                     prefixIcon: Icon(LucideIcons.search, size: isMobile ? 14 : 16, color: const Color(0xFF94A3B8)),
                     suffixIcon: _searchCtrl.text.isNotEmpty
@@ -1352,9 +1379,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 children: [
                   Expanded(child: searchField),
                   const SizedBox(width: 12),
-                  categoriesDropdown,
+                  SizedBox(width: 170, child: categoriesDropdown),
                   const SizedBox(width: 10),
-                  modesDropdown,
+                  SizedBox(width: 140, child: modesDropdown),
                 ],
               );
             },
@@ -1515,14 +1542,45 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                 ),
                                 Expanded(
                                   flex: 14,
-                                  child: Text(
-                                    _formatIndianCurrency(exp.itcClaim),
-                                    style: TextStyle(
-                                      fontSize: isMobile ? 11.5 : 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF2563EB),
-                                    ),
-                                  ),
+                                  child: exp.itcClaim <= 0
+                                      ? Wrap(
+                                          spacing: 4,
+                                          runSpacing: 2,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          children: [
+                                            Text(
+                                              _formatIndianCurrency(exp.itcClaim),
+                                              style: TextStyle(
+                                                fontSize: isMobile ? 11 : 12.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFFEE2E2),
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: const Text(
+                                                'Blocked Sec 17(5)',
+                                                style: TextStyle(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFFDC2626),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : Text(
+                                          _formatIndianCurrency(exp.itcClaim),
+                                          style: TextStyle(
+                                            fontSize: isMobile ? 11.5 : 13,
+                                            fontWeight: FontWeight.bold,
+                                            color: const Color(0xFF2563EB),
+                                          ),
+                                        ),
                                 ),
                                 Expanded(
                                   flex: 14,
@@ -1531,7 +1589,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                     style: TextStyle(
                                       fontSize: isMobile ? 12 : 13.5,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF6D28D9),
                                     ),
                                   ),
                                 ),
@@ -1545,7 +1603,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                         vertical: isMobile ? 2 : 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF1F5F9),
+                                        color: const Color(0xFFDCFCE7),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
@@ -1553,7 +1611,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                         style: TextStyle(
                                           fontSize: isMobile ? 9.5 : 11,
                                           fontWeight: FontWeight.bold,
-                                          color: const Color(0xFF334155),
+                                          color: const Color(0xFF166534),
                                         ),
                                       ),
                                     ),
@@ -1630,8 +1688,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               ],
             )
           else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 const Text(
                   'Active Recurring bills & Subscriptions',
@@ -1699,7 +1760,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                             Expanded(flex: 12, child: _TableHeaderText('STATUS')),
                             Expanded(flex: 18, child: _TableHeaderText('AUTO-POST')),
                             Expanded(flex: 16, child: _TableHeaderText('RECURRING COST')),
-                            Expanded(flex: 10, child: _TableHeaderText('ACTIONS')),
+                            Expanded(flex: 16, child: _TableHeaderText('ACTIONS')),
                           ],
                         ),
                       ),
@@ -1828,11 +1889,24 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                 ),
                                 Expanded(
                                   flex: 18,
-                                  child: Text(
-                                    sub.autoPost,
-                                    style: TextStyle(
-                                      fontSize: isMobile ? 11 : 12,
-                                      color: const Color(0xFF475569),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEFF6FF),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        sub.autoPost,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: isMobile ? 9.5 : 10.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF2563EB),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -1843,31 +1917,53 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                                     style: TextStyle(
                                       fontSize: isMobile ? 12 : 13.5,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF0F172A),
+                                      color: const Color(0xFF6D28D9),
                                     ),
                                   ),
                                 ),
                                 Expanded(
-                                  flex: 10,
-                                  child: IconButton(
-                                    icon: Icon(
-                                      LucideIcons.trash2,
-                                      size: isMobile ? 13 : 15,
-                                      color: const Color(0xFFDC2626),
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    onPressed: () {
-                                      setState(() => _subscriptions.remove(sub));
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('Subscription "${sub.name}" removed.'),
-                                          backgroundColor: const Color(0xFFDC2626),
-                                          behavior: SnackBarBehavior.floating,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                        ),
-                                      );
-                                    },
+                                  flex: 16,
+                                  child: Wrap(
+                                    spacing: 4,
+                                    runSpacing: 4,
+                                    children: [
+                                      _buildSubActionChip(
+                                        label: 'WA',
+                                        bgColor: const Color(0xFFDCFCE7),
+                                        textColor: const Color(0xFF166534),
+                                        onTap: () {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('WhatsApp reminder sent for "${sub.name}"')),
+                                          );
+                                        },
+                                      ),
+                                      _buildSubActionChip(
+                                        label: 'Email',
+                                        bgColor: const Color(0xFFEEF2FF),
+                                        textColor: const Color(0xFF4F46E5),
+                                        onTap: () {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Email reminder sent for "${sub.name}"')),
+                                          );
+                                        },
+                                      ),
+                                      _buildSubActionChip(
+                                        label: 'Delete',
+                                        bgColor: const Color(0xFFFEE2E2),
+                                        textColor: const Color(0xFFDC2626),
+                                        onTap: () {
+                                          setState(() => _subscriptions.remove(sub));
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Subscription "${sub.name}" removed.'),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                              behavior: SnackBarBehavior.floating,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -1881,6 +1977,33 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSubActionChip({
+    required String label,
+    required Color bgColor,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(5),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: textColor,
+          ),
+        ),
       ),
     );
   }

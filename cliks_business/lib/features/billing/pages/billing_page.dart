@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/navigation/navigation_provider.dart';
+import '../../../data/account_provider.dart';
 import '../../../widgets/app_ui_kit.dart';
 
 class BillingPage extends ConsumerStatefulWidget {
@@ -26,6 +28,11 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   final TextEditingController _searchController = TextEditingController();
   DateTime? _selectedDate;
   String _selectedStatus = 'All Status';
+
+  // e-Invoice & e-Way Bill state
+  final List<Map<String, dynamic>> _customEInvoices = [];
+  final Set<String> _archivedEInvoiceIds = <String>{};
+  final List<Map<String, dynamic>> _eWayBills = [];
 
   // ─── STATE DATA ───
   // 1. Orders / Sales Invoices (Image 1)
@@ -340,9 +347,15 @@ class _BillingPageState extends ConsumerState<BillingPage> {
                   if (_activeMainTab == 0) ...[
                     _buildOrdersListTab(isMobile),
                   ] else if (_activeMainTab == 1) ...[
+                    _buildSalesReturnsTab(isMobile),
+                  ] else if (_activeMainTab == 2) ...[
                     _buildWarrantyClaimsTab(isMobile),
-                  ] else ...[
+                  ] else if (_activeMainTab == 3) ...[
                     _buildDeliveryChallanTab(isMobile),
+                  ] else if (_activeMainTab == 4) ...[
+                    _buildEInvoiceTab(isMobile),
+                  ] else ...[
+                    _buildEWayBillTab(isMobile),
                   ],
                 ],
               ),
@@ -381,9 +394,15 @@ class _BillingPageState extends ConsumerState<BillingPage> {
             if (_activeMainTab == 0) ...[
               _buildOrdersListTab(isMobile),
             ] else if (_activeMainTab == 1) ...[
+              _buildSalesReturnsTab(isMobile),
+            ] else if (_activeMainTab == 2) ...[
               _buildWarrantyClaimsTab(isMobile),
-            ] else ...[
+            ] else if (_activeMainTab == 3) ...[
               _buildDeliveryChallanTab(isMobile),
+            ] else if (_activeMainTab == 4) ...[
+              _buildEInvoiceTab(isMobile),
+            ] else ...[
+              _buildEWayBillTab(isMobile),
             ],
           ],
         ),
@@ -534,9 +553,12 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   // ═══════════════════════════════════════════════════════════════
   Widget _buildTabNav(bool isMobile) {
     final tabs = [
-      {'label': 'Invoices List', 'icon': LucideIcons.receipt},
+      {'label': 'Orders List', 'icon': LucideIcons.shoppingCart},
+      {'label': 'Sales Returns (Customers)', 'icon': LucideIcons.rotateCcw},
       {'label': 'Warranty & Replacement Claims', 'icon': LucideIcons.shieldCheck},
       {'label': 'DELIVERY CHALLAN', 'icon': LucideIcons.truck},
+      {'label': 'e-Invoice', 'icon': LucideIcons.qrCode},
+      {'label': 'e-Way Bill', 'icon': LucideIcons.fileText},
     ];
 
     return Container(
@@ -914,9 +936,12 @@ class _BillingPageState extends ConsumerState<BillingPage> {
   // ═══════════════════════════════════════════════════════════════
   Widget _buildMainTabs(bool isMobile) {
     final tabs = [
-      {'title': 'Invoices List', 'icon': LucideIcons.receipt, 'color': const Color(0xFF166534)},
+      {'title': 'Orders List', 'icon': LucideIcons.shoppingCart, 'color': const Color(0xFFEA580C)},
+      {'title': 'Sales Returns (Customers)', 'icon': LucideIcons.rotateCcw, 'color': const Color(0xFFBE185D)},
       {'title': 'Warranty & Replacement Claims', 'icon': LucideIcons.shieldCheck, 'color': const Color(0xFF059669)},
       {'title': 'DELIVERY CHALLAN', 'icon': LucideIcons.truck, 'color': const Color(0xFF0284C7)},
+      {'title': 'e-Invoice', 'icon': LucideIcons.qrCode, 'color': const Color(0xFF4F46E5)},
+      {'title': 'e-Way Bill', 'icon': LucideIcons.fileText, 'color': const Color(0xFF0D9488)},
     ];
 
     return SingleChildScrollView(
@@ -981,6 +1006,1919 @@ class _BillingPageState extends ConsumerState<BillingPage> {
           );
         }),
       ),
+    );
+  }
+
+  static const List<String> _gstStates = [
+    '05 - Uttarakhand',
+    '07 - Delhi',
+    '09 - Uttar Pradesh',
+    '19 - West Bengal',
+    '24 - Gujarat',
+    '27 - Maharashtra',
+    '29 - Karnataka',
+    '32 - Kerala',
+    '33 - Tamil Nadu',
+    '36 - Telangana',
+  ];
+
+  double _parseAmountValue(dynamic rawAmt) {
+    if (rawAmt is num) return rawAmt.toDouble();
+    return double.tryParse(
+          rawAmt?.toString().replaceAll(RegExp(r'[^0-9.-]'), '') ?? '',
+        ) ??
+        0.0;
+  }
+
+  List<Map<String, dynamic>> get _resolvedEInvoices {
+    final items = <Map<String, dynamic>>[];
+    for (final custom in _customEInvoices) {
+      final id = (custom['id'] ?? '').toString();
+      if (!_archivedEInvoiceIds.contains(id)) {
+        items.add(custom);
+      }
+    }
+    for (final inv in _invoices) {
+      final id = (inv['id'] ?? '').toString();
+      if (_archivedEInvoiceIds.contains(id)) continue;
+      final rawAmount = _parseAmountValue(inv['amount']);
+      final taxable = rawAmount > 0 ? (rawAmount / 1.18) : 0.0;
+      final gst = rawAmount - taxable;
+      items.add({
+        'id': id,
+        'client': (inv['client'] ?? 'Customer').toString(),
+        'gstin': (inv['gstin'] ?? 'N/A').toString(),
+        'state': (inv['state'] ?? 'N/A').toString(),
+        'ackNo': (inv['ackNo'] ?? '—').toString(),
+        'ackDate': (inv['dueDate'] ?? '—').toString(),
+        'irn': (inv['irn'] ?? 'Pending / Not Generated').toString(),
+        'invoiceType': (inv['invoiceType'] ?? 'B2B').toString(),
+        'gstPercent': 18.0,
+        'taxableValue': taxable,
+        'gstAmount': gst,
+        'isIntraState': false,
+        'totalAmount': rawAmount,
+      });
+    }
+    return items;
+  }
+
+  Widget _buildEInvoiceTab(bool isMobile) {
+    final eInvoices = _resolvedEInvoices;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Government Registered e-Invoices',
+                    style: TextStyle(
+                      fontSize: isMobile ? 15 : 17,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'IRN Authenticated GST compliant invoices',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+              ElevatedButton.icon(
+                onPressed: _openGenerateEInvoiceModal,
+                icon: const Icon(LucideIcons.plus, size: 14),
+                label: const Text(
+                  'Generate e-Invoice',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4F46E5),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (eInvoices.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: const Center(
+                child: Text(
+                  'No e-Invoices found. Click "+ Generate e-Invoice" to authenticate a GST e-Invoice.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                ),
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 700 ? 2 : 1;
+                const spacing = 14.0;
+                final cardWidth = (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: eInvoices.map((inv) {
+                    final refId = (inv['id'] ?? '').toString();
+                    final irn = (inv['irn'] ?? 'Pending / Not Generated').toString();
+                    final amountVal = _parseAmountValue(inv['totalAmount'] ?? inv['amount']);
+                    return SizedBox(
+                      width: cardWidth,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEEF2FF),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'e-Invoice IRN Active',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF4F46E5),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Invoice Ref: $refId',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _showGovernmentEInvoicePortalModal(inv),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                                    ),
+                                    child: const Icon(LucideIcons.qrCode, size: 18, color: Color(0xFF4F46E5)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'IRN: $irn',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        const TextSpan(
+                                          text: 'Govt Tax Invoice Value: ',
+                                          style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                        ),
+                                        TextSpan(
+                                          text: '₹${amountVal.toStringAsFixed(2)}',
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF4F46E5),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(LucideIcons.trash2, size: 15, color: Color(0xFFEF4444)),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: () {
+                                    setState(() {
+                                      _archivedEInvoiceIds.add(refId);
+                                    });
+                                    AppSnackbar.show(context, 'e-Invoice $refId archived.', type: SnackType.info);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _modalFieldDecoration({String? hint}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.3),
+      ),
+    );
+  }
+
+  void _openGenerateEInvoiceModal() {
+    final activeAccount = ref.read(activeAccountProvider);
+    final senderName = activeAccount.name.trim().isNotEmpty ? activeAccount.name.trim() : 'Business Account';
+    final senderEmail = activeAccount.email.trim();
+    const senderState = '07 - Delhi';
+
+    final customerNames = _invoices
+        .map((e) => (e['client'] ?? '').toString().trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList();
+
+    bool isExistingCustomer = true;
+    String? selectedCustomer = customerNames.isNotEmpty ? customerNames.first : null;
+    final manualCustomerCtrl = TextEditingController();
+    final customerGstinCtrl = TextEditingController();
+    String selectedPlaceOfSupply = '05 - Uttarakhand';
+    final productCtrl = TextEditingController();
+    final hsnCtrl = TextEditingController(text: '100190');
+    String selectedUnit = 'BOX';
+    final qtyCtrl = TextEditingController(text: '1');
+    String selectedInvoiceType = 'B2B';
+    final taxableValueCtrl = TextEditingController(text: '0.00');
+    String selectedGst = '18%';
+    String selectedReverseCharge = 'No';
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final isSmall = MediaQuery.of(ctx).size.width < 680;
+            final qty = double.tryParse(qtyCtrl.text.trim()) ?? 1.0;
+            final unitTaxable = double.tryParse(taxableValueCtrl.text.trim()) ?? 0.0;
+            final taxableTotal = unitTaxable * (qty > 0 ? qty : 1.0);
+            final gstPct = double.tryParse(selectedGst.replaceAll('%', '')) ?? 18.0;
+            final gstTotal = taxableTotal * (gstPct / 100.0);
+            final isIntra = selectedPlaceOfSupply == senderState;
+            final grandTotal = taxableTotal + gstTotal;
+
+            Widget senderCard = Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'SENDER (FROM)',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF15803D)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Company Name: $senderName',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                  ),
+                  if (senderEmail.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Account: $senderEmail',
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  const Text(
+                    'State: $senderState',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF475569)),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Address: Configured in Business Profile',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+            );
+
+            Widget receiverCard = Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDBEAFE),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'RECEIVER (TO)',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF1D4ED8)),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => setModalState(() => isExistingCustomer = true),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isExistingCustomer ? Icons.radio_button_checked : Icons.radio_button_off,
+                              size: 15,
+                              color: const Color(0xFF2563EB),
+                            ),
+                            const SizedBox(width: 4),
+                            const Text('Existing Customer', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => setModalState(() => isExistingCustomer = false),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              !isExistingCustomer ? Icons.radio_button_checked : Icons.radio_button_off,
+                              size: 15,
+                              color: const Color(0xFF2563EB),
+                            ),
+                            const SizedBox(width: 4),
+                            const Text('Manual Entry', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _modalLabel('CUSTOMER NAME *'),
+                  if (isExistingCustomer)
+                    DropdownButtonFormField<String>(
+                      value: selectedCustomer,
+                      isExpanded: true,
+                      decoration: _modalFieldDecoration(hint: 'Select Customer'),
+                      items: customerNames
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis)))
+                          .toList(),
+                      onChanged: (v) => setModalState(() => selectedCustomer = v),
+                    )
+                  else
+                    TextField(
+                      controller: manualCustomerCtrl,
+                      decoration: _modalFieldDecoration(hint: 'Enter Customer Name'),
+                    ),
+                  const SizedBox(height: 10),
+                  LayoutBuilder(
+                    builder: (context, c) {
+                      final stacked = c.maxWidth < 340;
+                      final gstinField = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _modalLabel('CUSTOMER GSTIN *'),
+                          TextField(
+                            controller: customerGstinCtrl,
+                            decoration: _modalFieldDecoration(hint: 'E.G. 09AAAPG7885R002'),
+                          ),
+                        ],
+                      );
+                      final stateField = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _modalLabel('STATE / PLACE OF SUPPLY *'),
+                          DropdownButtonFormField<String>(
+                            value: selectedPlaceOfSupply,
+                            isExpanded: true,
+                            decoration: _modalFieldDecoration(),
+                            items: _gstStates
+                                .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setModalState(() => selectedPlaceOfSupply = v);
+                            },
+                          ),
+                        ],
+                      );
+                      if (stacked) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [gstinField, const SizedBox(height: 10), stateField],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: gstinField),
+                          const SizedBox(width: 10),
+                          Expanded(child: stateField),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            );
+
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              insetPadding: EdgeInsets.symmetric(horizontal: isSmall ? 12 : 28, vertical: 20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(isSmall ? 16 : 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Generate GST e-Invoice',
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Authenticate B2B invoices and generate IRN & Signed QR Code via IRP',
+                                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 18, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.of(dialogCtx).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (isSmall) ...[
+                        senderCard,
+                        const SizedBox(height: 12),
+                        receiverCard,
+                      ] else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: senderCard),
+                            const SizedBox(width: 14),
+                            Expanded(child: receiverCard),
+                          ],
+                        ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _modalLabel('PRODUCT NAME / DESCRIPTION *'),
+                            TextField(
+                              controller: productCtrl,
+                              decoration: _modalFieldDecoration(hint: 'Select or enter Product Name / Description'),
+                            ),
+                            const SizedBox(height: 12),
+                            LayoutBuilder(
+                              builder: (context, c) {
+                                final fieldW = c.maxWidth < 520 ? c.maxWidth : (c.maxWidth - 20) / 3;
+                                return Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: [
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('HSN/SAC CODE *'),
+                                          TextField(controller: hsnCtrl, decoration: _modalFieldDecoration()),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('UNIT *'),
+                                          DropdownButtonFormField<String>(
+                                            value: selectedUnit,
+                                            isExpanded: true,
+                                            decoration: _modalFieldDecoration(),
+                                            items: const ['BOX', 'PCS', 'KG', 'LTR', 'NOS']
+                                                .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              if (v != null) setModalState(() => selectedUnit = v);
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('QUANTITY *'),
+                                          TextField(
+                                            controller: qtyCtrl,
+                                            keyboardType: TextInputType.number,
+                                            decoration: _modalFieldDecoration(),
+                                            onChanged: (_) => setModalState(() {}),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            LayoutBuilder(
+                              builder: (context, c) {
+                                final fieldW = c.maxWidth < 560 ? c.maxWidth : (c.maxWidth - 30) / 4;
+                                return Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: [
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('INVOICE TYPE'),
+                                          DropdownButtonFormField<String>(
+                                            value: selectedInvoiceType,
+                                            isExpanded: true,
+                                            decoration: _modalFieldDecoration(),
+                                            items: const ['B2B', 'B2C', 'SEZWP', 'EXPWP']
+                                                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              if (v != null) setModalState(() => selectedInvoiceType = v);
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('TAXABLE VALUE (BEFORE GST) *'),
+                                          TextField(
+                                            controller: taxableValueCtrl,
+                                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                            decoration: _modalFieldDecoration(hint: '0.00'),
+                                            onChanged: (_) => setModalState(() {}),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('GST %'),
+                                          DropdownButtonFormField<String>(
+                                            value: selectedGst,
+                                            isExpanded: true,
+                                            decoration: _modalFieldDecoration(),
+                                            items: const ['0%', '5%', '12%', '18%', '28%']
+                                                .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              if (v != null) setModalState(() => selectedGst = v);
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('REVERSE CHARGE'),
+                                          DropdownButtonFormField<String>(
+                                            value: selectedReverseCharge,
+                                            isExpanded: true,
+                                            decoration: _modalFieldDecoration(),
+                                            items: const ['No', 'Yes']
+                                                .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              if (v != null) setModalState(() => selectedReverseCharge = v);
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F3FF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE9D5FF)),
+                        ),
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 16,
+                          runSpacing: 10,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'TAX TYPE DETERMINED',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF7E22CE)),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  isIntra ? 'INTRA-STATE (CGST + SGST)' : 'INTER-STATE (IGST)',
+                                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF6B21A8)),
+                                ),
+                              ],
+                            ),
+                            Wrap(
+                              spacing: 20,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (isIntra) ...[
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'CGST (${(gstPct / 2).toStringAsFixed(gstPct % 2 == 0 ? 0 : 1)}%)',
+                                        style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                      ),
+                                      Text(
+                                        '₹${(gstTotal / 2).toStringAsFixed(2)}',
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                      ),
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'SGST (${(gstPct / 2).toStringAsFixed(gstPct % 2 == 0 ? 0 : 1)}%)',
+                                        style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                      ),
+                                      Text(
+                                        '₹${(gstTotal / 2).toStringAsFixed(2)}',
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                      ),
+                                    ],
+                                  ),
+                                ] else
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'IGST (${gstPct.toStringAsFixed(0)}%)',
+                                        style: const TextStyle(fontSize: 10, color: Color(0xFF64748B)),
+                                      ),
+                                      Text(
+                                        '₹${gstTotal.toStringAsFixed(2)}',
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                      ),
+                                    ],
+                                  ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    const Text(
+                                      'TOTAL INVOICE AMOUNT',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF6B21A8)),
+                                    ),
+                                    Text(
+                                      '₹${grandTotal.toStringAsFixed(2)}',
+                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF4C1D95)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            final buyerName = isExistingCustomer
+                                ? (selectedCustomer ?? '').trim()
+                                : manualCustomerCtrl.text.trim();
+                            if (buyerName.isEmpty || taxableTotal <= 0) {
+                              AppSnackbar.show(
+                                context,
+                                'Please select/enter a customer and a valid taxable value.',
+                                type: SnackType.info,
+                              );
+                              return;
+                            }
+                            final now = DateTime.now();
+                            final invId = 'EINV-${now.millisecondsSinceEpoch.toString().substring(7)}';
+                            final irnHash = 'IRN${now.millisecondsSinceEpoch}${buyerName.hashCode.abs()}';
+                            final ackNo = '${112000000000 + (now.millisecondsSinceEpoch % 899999999)}';
+                            final ackDate =
+                                '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+                            final newRecord = <String, dynamic>{
+                              'id': invId,
+                              'client': buyerName,
+                              'gstin': customerGstinCtrl.text.trim().isEmpty
+                                  ? 'N/A'
+                                  : customerGstinCtrl.text.trim().toUpperCase(),
+                              'state': selectedPlaceOfSupply,
+                              'product': productCtrl.text.trim(),
+                              'hsn': hsnCtrl.text.trim(),
+                              'unit': selectedUnit,
+                              'qty': qty,
+                              'ackNo': ackNo,
+                              'ackDate': ackDate,
+                              'irn': irnHash,
+                              'invoiceType': selectedInvoiceType,
+                              'gstPercent': gstPct,
+                              'taxableValue': taxableTotal,
+                              'gstAmount': gstTotal,
+                              'isIntraState': isIntra,
+                              'totalAmount': grandTotal,
+                              'reverseCharge': selectedReverseCharge,
+                            };
+
+                            setState(() {
+                              _customEInvoices.insert(0, newRecord);
+                            });
+                            Navigator.of(dialogCtx).pop();
+                            _showGovernmentEInvoicePortalModal(newRecord);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF6D28D9),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text(
+                            'Generate / Authenticate e-Invoice',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showGovernmentEInvoicePortalModal(Map<String, dynamic> inv) {
+    final activeAccount = ref.read(activeAccountProvider);
+    final sellerName = activeAccount.name.trim().isNotEmpty ? activeAccount.name.trim() : 'Business Account';
+    final sellerEmail = activeAccount.email.trim();
+    final invNo = (inv['id'] ?? '').toString();
+    final ackNo = (inv['ackNo'] ?? '—').toString();
+    final ackDate = (inv['ackDate'] ?? '—').toString();
+    final invType = (inv['invoiceType'] ?? 'B2B').toString();
+    final irn = (inv['irn'] ?? 'N/A').toString();
+    final buyerName = (inv['client'] ?? 'Customer').toString();
+    final buyerGstin = (inv['gstin'] ?? 'N/A').toString();
+    final buyerState = (inv['state'] ?? 'N/A').toString();
+    final gstPct = (inv['gstPercent'] is num) ? (inv['gstPercent'] as num).toDouble() : 18.0;
+    final totalAmt = _parseAmountValue(inv['totalAmount'] ?? inv['amount']);
+    final taxableVal = (inv['taxableValue'] is num)
+        ? (inv['taxableValue'] as num).toDouble()
+        : (totalAmt / (1 + gstPct / 100.0));
+    final gstAmt = (inv['gstAmount'] is num)
+        ? (inv['gstAmount'] as num).toDouble()
+        : (totalAmt - taxableVal);
+    final isIntra = inv['isIntraState'] == true;
+
+    final qrPayload = 'IRN:$irn|INV:$invNo|SELLER:$sellerName|BUYER:$buyerName|TOTAL:${totalAmt.toStringAsFixed(2)}';
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        final isSmall = MediaQuery.of(dialogCtx).size.width < 580;
+        return Dialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          insetPadding: EdgeInsets.symmetric(horizontal: isSmall ? 14 : 28, vertical: 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(isSmall ? 16 : 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(LucideIcons.shieldCheck, size: 18, color: Color(0xFF4338CA)),
+                                SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Government e-Invoice Portal',
+                                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: Color(0xFF312E81)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'IRN Authenticated & Registered Successfully',
+                              style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => Navigator.of(dialogCtx).pop(),
+                        borderRadius: BorderRadius.circular(999),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFECFDF5),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Icon(LucideIcons.x, size: 15, color: Color(0xFF047857)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAFAFF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 12,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: QrImageView(
+                            data: qrPayload,
+                            version: QrVersions.auto,
+                            size: 108,
+                            backgroundColor: Colors.white,
+                          ),
+                        ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 180, maxWidth: 320),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'INVOICE NUMBER',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                invNo,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 24,
+                                runSpacing: 6,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('ACK NO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                      Text(ackNo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('ACK DATE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                                      Text(ackDate, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              const Text('INVOICE TYPE', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEEF2FF),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  invType,
+                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF2FF),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'GOVERNMENT INVOICE REFERENCE NUMBER (IRN)',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF4338CA)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          irn,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1E1B4B)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final stacked = c.maxWidth < 360;
+                        final sellerCol = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('SELLER DETAILS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                            const SizedBox(height: 4),
+                            Text(sellerName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                            if (sellerEmail.isNotEmpty)
+                              Text('Account: $sellerEmail', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                            const Text('State: 07 - Delhi', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          ],
+                        );
+                        final buyerCol = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('BUYER DETAILS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                            const SizedBox(height: 4),
+                            Text(buyerName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                            Text('GSTIN: $buyerGstin', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                            Text('State: $buyerState', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          ],
+                        );
+                        if (stacked) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [sellerCol, const SizedBox(height: 12), buyerCol],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: sellerCol),
+                            const SizedBox(width: 12),
+                            Expanded(child: buyerCol),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'TAX BREAKDOWN (${gstPct.toStringAsFixed(0)}% GST)',
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569)),
+                        ),
+                        const SizedBox(height: 10),
+                        _taxRow('Taxable Sales Value:', '₹${taxableVal.toStringAsFixed(2)}'),
+                        const SizedBox(height: 6),
+                        if (isIntra) ...[
+                          _taxRow('Central Tax (CGST):', '₹${(gstAmt / 2).toStringAsFixed(2)}'),
+                          const SizedBox(height: 6),
+                          _taxRow('State Tax (SGST):', '₹${(gstAmt / 2).toStringAsFixed(2)}'),
+                        ] else
+                          _taxRow('Integrated Tax (IGST):', '₹${gstAmt.toStringAsFixed(2)}'),
+                        const SizedBox(height: 6),
+                        _taxRow('Total GST Amount Collected:', '₹${gstAmt.toStringAsFixed(2)}', valueColor: const Color(0xFF4F46E5)),
+                        const Divider(height: 18, color: Color(0xFFE2E8F0)),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Flexible(
+                              child: Text(
+                                'Total Invoice Bill Amount:',
+                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  '₹${totalAmt.toStringAsFixed(2)}',
+                                  style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: Color(0xFF059669)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogCtx).pop(),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          foregroundColor: const Color(0xFF334155),
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text('Close Preview', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          AppSnackbar.show(context, 'Preparing print preview for $invNo...', type: SnackType.info);
+                        },
+                        icon: const Icon(LucideIcons.printer, size: 15),
+                        label: const Text('Print Invoice', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0F172A),
+                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          AppSnackbar.show(context, 'Downloading e-Invoice PDF for $invNo...', type: SnackType.success);
+                        },
+                        icon: const Icon(LucideIcons.download, size: 15),
+                        label: const Text('Download PDF', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF4F46E5),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _taxRow(String label, String value, {Color valueColor = const Color(0xFF0F172A)}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(value, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: valueColor)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEWayBillTab(bool isMobile) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isMobile ? 16 : 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              Text(
+                'Government e-Way Bills Transport tracking',
+                style: TextStyle(
+                  fontSize: isMobile ? 15 : 17,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF0F172A),
+                ),
+              ),
+              ElevatedButton.icon(
+                onPressed: _openCreateEWayBillModal,
+                icon: const Icon(LucideIcons.plus, size: 14),
+                label: const Text(
+                  'Dispatch New Bill',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              children: [
+                if (!isMobile)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                      border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                    ),
+                    child: const Row(
+                      children: [
+                        Expanded(flex: 2, child: Text('e-Way Bill No', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                        Expanded(flex: 2, child: Text('Carrier Name', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                        Expanded(flex: 2, child: Text('Vehicle Registration No', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                        Expanded(flex: 1, child: Text('Distance (Kms)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                        Expanded(flex: 2, child: Text('Source - Destination', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                        Expanded(flex: 1, child: Text('Status', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                        SizedBox(width: 60, child: Text('Actions', textAlign: TextAlign.right, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))),
+                      ],
+                    ),
+                  ),
+                if (_eWayBills.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 34),
+                    child: Center(
+                      child: Text(
+                        'No e-Way bills generated yet. Click "+ Dispatch New Bill" to generate one.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                  )
+                else
+                  ..._eWayBills.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final bill = entry.value;
+                    if (isMobile) {
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          border: idx < _eWayBills.length - 1
+                              ? const Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))
+                              : null,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${bill['ewayBillNo']}',
+                                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFDCFCE7),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${bill['status']}',
+                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF15803D)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text('Carrier: ${bill['carrierName']}', style: const TextStyle(fontSize: 12, color: Color(0xFF334155))),
+                            Text('Vehicle: ${bill['vehicleNo']} • ${bill['distance']} Kms', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                            const SizedBox(height: 4),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${bill['route']}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(LucideIcons.trash2, size: 15, color: Color(0xFFEF4444)),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: () {
+                                    setState(() => _eWayBills.removeAt(idx));
+                                    AppSnackbar.show(context, 'e-Way Bill ${bill['ewayBillNo']} removed.', type: SnackType.info);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      decoration: BoxDecoration(
+                        border: idx < _eWayBills.length - 1
+                            ? const Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))
+                            : null,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(flex: 2, child: Text('${bill['ewayBillNo']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)))),
+                          Expanded(flex: 2, child: Text('${bill['carrierName']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Color(0xFF0F172A)))),
+                          Expanded(flex: 2, child: Text('${bill['vehicleNo']}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)))),
+                          Expanded(flex: 1, child: Text('${bill['distance']} km', style: const TextStyle(fontSize: 12, color: Color(0xFF475569)))),
+                          Expanded(flex: 2, child: Text('${bill['route']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF475569)))),
+                          Expanded(
+                            flex: 1,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDCFCE7),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text('${bill['status']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 60,
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: IconButton(
+                                icon: const Icon(LucideIcons.trash2, size: 15, color: Color(0xFFEF4444)),
+                                onPressed: () {
+                                  setState(() => _eWayBills.removeAt(idx));
+                                  AppSnackbar.show(context, 'e-Way Bill ${bill['ewayBillNo']} removed.', type: SnackType.info);
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openCreateEWayBillModal() {
+    final activeAccount = ref.read(activeAccountProvider);
+    final senderName = activeAccount.name.trim().isNotEmpty ? activeAccount.name.trim() : 'Business Account';
+    final senderEmail = activeAccount.email.trim();
+
+    String? selectedInvoiceId;
+    final productCtrl = TextEditingController();
+    final hsnCtrl = TextEditingController();
+    String selectedUnit = 'PCS';
+    final qtyCtrl = TextEditingController();
+    final taxableCtrl = TextEditingController();
+    String selectedGstRate = '18%';
+    final invoiceNoCtrl = TextEditingController();
+    final now = DateTime.now();
+    final invoiceDateCtrl = TextEditingController(
+      text: '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+    );
+    String selectedMode = 'Road';
+    final carrierCtrl = TextEditingController();
+    final transporterGstinCtrl = TextEditingController();
+    final vehicleNoCtrl = TextEditingController();
+    final distanceCtrl = TextEditingController(text: '120');
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final isSmall = MediaQuery.of(ctx).size.width < 680;
+
+            Widget consignorCard = Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'CONSIGNOR / SENDER (FROM)',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF15803D)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text('Legal Name: $senderName', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                  if (senderEmail.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text('Account: $senderEmail', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF16A34A))),
+                  ],
+                  const SizedBox(height: 4),
+                  const Text('Dispatch From: Configured in Business Profile', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                ],
+              ),
+            );
+
+            Widget autoFillCard = Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3E8FF),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'AUTO-FILL FROM SALES INVOICE (OPTIONAL)',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF7E22CE)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _modalLabel('SELECT SALES INVOICE'),
+                  DropdownButtonFormField<String>(
+                    value: selectedInvoiceId,
+                    isExpanded: true,
+                    decoration: _modalFieldDecoration(hint: '-- Select Sales Invoice --'),
+                    items: _invoices
+                        .map((inv) {
+                          final id = (inv['id'] ?? '').toString();
+                          final client = (inv['client'] ?? '').toString();
+                          return DropdownMenuItem(
+                            value: id,
+                            child: Text('$id • $client', overflow: TextOverflow.ellipsis),
+                          );
+                        })
+                        .toList(),
+                    onChanged: (v) {
+                      setModalState(() {
+                        selectedInvoiceId = v;
+                        if (v != null) {
+                          final inv = _invoices.firstWhere((e) => e['id'].toString() == v, orElse: () => {});
+                          if (inv.isNotEmpty) {
+                            invoiceNoCtrl.text = (inv['id'] ?? '').toString();
+                            final amt = _parseAmountValue(inv['amount']);
+                            if (amt > 0) {
+                              taxableCtrl.text = (amt / 1.18).toStringAsFixed(2);
+                            }
+                          }
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
+            );
+
+            return Dialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              insetPadding: EdgeInsets.symmetric(horizontal: isSmall ? 12 : 28, vertical: 20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(isSmall ? 16 : 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Create Government e-Way Bill',
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Generate logistics movement consignment notes & Part-A/Part-B slip',
+                                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.x, size: 18, color: Color(0xFF64748B)),
+                            onPressed: () => Navigator.of(dialogCtx).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (isSmall) ...[
+                        consignorCard,
+                        const SizedBox(height: 12),
+                        autoFillCard,
+                      ] else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: consignorCard),
+                            const SizedBox(width: 14),
+                            Expanded(child: autoFillCard),
+                          ],
+                        ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'GOODS DETAILS (MANUAL ENTRY)',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
+                            ),
+                            const SizedBox(height: 12),
+                            _modalLabel('PRODUCT NAME *'),
+                            TextField(
+                              controller: productCtrl,
+                              decoration: _modalFieldDecoration(hint: 'e.g. Steel Rods'),
+                            ),
+                            const SizedBox(height: 12),
+                            LayoutBuilder(
+                              builder: (context, c) {
+                                final fieldW = c.maxWidth < 560 ? c.maxWidth : (c.maxWidth - 30) / 4;
+                                return Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  children: [
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('HSN/SAC CODE *'),
+                                          TextField(controller: hsnCtrl, decoration: _modalFieldDecoration(hint: 'e.g. 7214')),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('UNIT *'),
+                                          DropdownButtonFormField<String>(
+                                            value: selectedUnit,
+                                            isExpanded: true,
+                                            decoration: _modalFieldDecoration(),
+                                            items: const ['PCS', 'BOX', 'KG', 'LTR', 'NOS']
+                                                .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              if (v != null) setModalState(() => selectedUnit = v);
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('QUANTITY *'),
+                                          TextField(
+                                            controller: qtyCtrl,
+                                            keyboardType: TextInputType.number,
+                                            decoration: _modalFieldDecoration(hint: 'e.g. 10'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: fieldW,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          _modalLabel('TAXABLE VALUE (₹) *'),
+                                          TextField(
+                                            controller: taxableCtrl,
+                                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                            decoration: _modalFieldDecoration(hint: 'e.g. 50000'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            _modalLabel('GST RATE (%)'),
+                            DropdownButtonFormField<String>(
+                              value: selectedGstRate,
+                              isExpanded: true,
+                              decoration: _modalFieldDecoration(),
+                              items: const ['0%', '5%', '12%', '18%', '28%']
+                                  .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) setModalState(() => selectedGstRate = v);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final fieldW = c.maxWidth < 520 ? c.maxWidth : (c.maxWidth - 12) / 2;
+                          return Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              SizedBox(
+                                width: fieldW,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _modalLabel('INVOICE NUMBER *'),
+                                    TextField(controller: invoiceNoCtrl, decoration: _modalFieldDecoration(hint: 'INV-2026-001')),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldW,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _modalLabel('INVOICE DATE *'),
+                                    TextField(
+                                      controller: invoiceDateCtrl,
+                                      readOnly: true,
+                                      decoration: _modalFieldDecoration().copyWith(
+                                        suffixIcon: const Icon(LucideIcons.calendar, size: 16, color: Color(0xFF64748B)),
+                                      ),
+                                      onTap: () async {
+                                        final picked = await showDatePicker(
+                                          context: ctx,
+                                          initialDate: now,
+                                          firstDate: DateTime(2020),
+                                          lastDate: DateTime(2035),
+                                        );
+                                        if (picked != null) {
+                                          setModalState(() {
+                                            invoiceDateCtrl.text =
+                                                '${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}';
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldW,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _modalLabel('TRANSPORT MODE *'),
+                                    DropdownButtonFormField<String>(
+                                      value: selectedMode,
+                                      isExpanded: true,
+                                      decoration: _modalFieldDecoration(),
+                                      items: const ['Road', 'Rail', 'Air', 'Ship']
+                                          .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                                          .toList(),
+                                      onChanged: (v) {
+                                        if (v != null) setModalState(() => selectedMode = v);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldW,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _modalLabel('TRANSPORT COMPANY NAME *'),
+                                    TextField(
+                                      controller: carrierCtrl,
+                                      decoration: _modalFieldDecoration(hint: 'Enter transport company name'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldW,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _modalLabel('TRANSPORTER GSTIN *'),
+                                    TextField(
+                                      controller: transporterGstinCtrl,
+                                      decoration: _modalFieldDecoration(hint: 'e.g. 07AAACR5055K1Z1'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldW,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _modalLabel('VEHICLE NUMBER *'),
+                                    TextField(
+                                      controller: vehicleNoCtrl,
+                                      decoration: _modalFieldDecoration(hint: 'e.g. TN01AB1234'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldW,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _modalLabel('DISTANCE (KMS)'),
+                                    TextField(
+                                      controller: distanceCtrl,
+                                      keyboardType: TextInputType.number,
+                                      decoration: _modalFieldDecoration(hint: '120'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            final invNo = invoiceNoCtrl.text.trim();
+                            final carrier = carrierCtrl.text.trim();
+                            final vehicle = vehicleNoCtrl.text.trim().toUpperCase();
+                            if (invNo.isEmpty || carrier.isEmpty || vehicle.isEmpty) {
+                              AppSnackbar.show(
+                                context,
+                                'Please enter Invoice Number, Transport Company Name, and Vehicle Number.',
+                                type: SnackType.info,
+                              );
+                              return;
+                            }
+                            final ewbNo = 'EWB-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
+                            setState(() {
+                              _eWayBills.insert(0, {
+                                'ewayBillNo': ewbNo,
+                                'invoiceNo': invNo,
+                                'carrierName': carrier,
+                                'vehicleNo': vehicle,
+                                'distance': distanceCtrl.text.trim().isEmpty ? '120' : distanceCtrl.text.trim(),
+                                'route': '$senderName → $invNo ($selectedMode)',
+                                'status': 'ACTIVE',
+                              });
+                            });
+                            Navigator.of(dialogCtx).pop();
+                            AppSnackbar.show(context, 'Official e-Way Bill $ewbNo generated.', type: SnackType.success);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF14532D),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text(
+                            'Generate Official e-Way Bill',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

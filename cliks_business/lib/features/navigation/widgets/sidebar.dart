@@ -295,6 +295,42 @@ class Sidebar extends ConsumerWidget {
                     ],
                   ),
                   _SidebarExpandable(
+                    icon: LucideIcons.shoppingBag,
+                    label: 'Purchases',
+                    isInitiallyExpanded:
+                        navigation.currentRoute == AppRoute.purchase,
+                    children: [
+                      _SidebarSubItem(
+                        label: 'Purchase Invoice',
+                        isSelected:
+                            navigation.currentRoute == AppRoute.purchase,
+                        onTap: () {
+                          final scaffold = Scaffold.maybeOf(context);
+                          if (scaffold != null && scaffold.isDrawerOpen) {
+                            Navigator.pop(context);
+                          }
+                          ref
+                              .read(navigationProvider.notifier)
+                              .setRoute(AppRoute.purchase);
+                        },
+                      ),
+                      _SidebarSubItem(
+                        label: 'Suppliers',
+                        isSelected:
+                            navigation.currentRoute == AppRoute.suppliers,
+                        onTap: () {
+                          final scaffold = Scaffold.maybeOf(context);
+                          if (scaffold != null && scaffold.isDrawerOpen) {
+                            Navigator.pop(context);
+                          }
+                          ref
+                              .read(navigationProvider.notifier)
+                              .setRoute(AppRoute.suppliers);
+                        },
+                      ),
+                    ],
+                  ),
+                  _SidebarExpandable(
                     icon: LucideIcons.shoppingCart,
                     label: 'Sales',
                     isInitiallyExpanded:
@@ -364,42 +400,6 @@ class Sidebar extends ConsumerWidget {
                           ref
                               .read(navigationProvider.notifier)
                               .setRoute(AppRoute.customers);
-                        },
-                      ),
-                    ],
-                  ),
-                  _SidebarExpandable(
-                    icon: LucideIcons.shoppingBag,
-                    label: 'Purchases',
-                    isInitiallyExpanded:
-                        navigation.currentRoute == AppRoute.purchase,
-                    children: [
-                      _SidebarSubItem(
-                        label: 'Purchase Invoice',
-                        isSelected:
-                            navigation.currentRoute == AppRoute.purchase,
-                        onTap: () {
-                          final scaffold = Scaffold.maybeOf(context);
-                          if (scaffold != null && scaffold.isDrawerOpen) {
-                            Navigator.pop(context);
-                          }
-                          ref
-                              .read(navigationProvider.notifier)
-                              .setRoute(AppRoute.purchase);
-                        },
-                      ),
-                      _SidebarSubItem(
-                        label: 'Suppliers',
-                        isSelected:
-                            navigation.currentRoute == AppRoute.suppliers,
-                        onTap: () {
-                          final scaffold = Scaffold.maybeOf(context);
-                          if (scaffold != null && scaffold.isDrawerOpen) {
-                            Navigator.pop(context);
-                          }
-                          ref
-                              .read(navigationProvider.notifier)
-                              .setRoute(AppRoute.suppliers);
                         },
                       ),
                     ],
@@ -876,6 +876,42 @@ class Sidebar extends ConsumerWidget {
                   ),
 
                   _buildMacOSExpandable(
+                    icon: LucideIcons.shoppingBag,
+                    label: 'Purchases',
+                    isInitiallyExpanded: [
+                      AppRoute.purchase,
+                      AppRoute.suppliers,
+                      AppRoute.newPO,
+                      AppRoute.newPurchaseBill,
+                      AppRoute.purchaseReturn,
+                      AppRoute.registerSupplier,
+                    ].contains(navigation.currentRoute),
+                    children: [
+                      _buildMacOSSubItem(
+                        icon: LucideIcons.receiptText,
+                        label: 'Purchase Invoices',
+                        isSelected:
+                            navigation.currentRoute == AppRoute.purchase ||
+                            navigation.currentRoute == AppRoute.newPurchaseBill,
+                        onTap: () => ref
+                            .read(navigationProvider.notifier)
+                            .setRoute(AppRoute.purchase),
+                      ),
+                      _buildMacOSSubItem(
+                        icon: LucideIcons.truck,
+                        label: 'Suppliers',
+                        isSelected:
+                            navigation.currentRoute == AppRoute.suppliers ||
+                            navigation.currentRoute ==
+                                AppRoute.registerSupplier,
+                        onTap: () => ref
+                            .read(navigationProvider.notifier)
+                            .setRoute(AppRoute.suppliers),
+                      ),
+                    ],
+                  ),
+
+                  _buildMacOSExpandable(
                     icon: LucideIcons.shoppingCart,
                     label: 'Sales',
                     isInitiallyExpanded: [
@@ -929,42 +965,6 @@ class Sidebar extends ConsumerWidget {
                         onTap: () => ref
                             .read(navigationProvider.notifier)
                             .setRoute(AppRoute.customers),
-                      ),
-                    ],
-                  ),
-
-                  _buildMacOSExpandable(
-                    icon: LucideIcons.shoppingBag,
-                    label: 'Purchases',
-                    isInitiallyExpanded: [
-                      AppRoute.purchase,
-                      AppRoute.suppliers,
-                      AppRoute.newPO,
-                      AppRoute.newPurchaseBill,
-                      AppRoute.purchaseReturn,
-                      AppRoute.registerSupplier,
-                    ].contains(navigation.currentRoute),
-                    children: [
-                      _buildMacOSSubItem(
-                        icon: LucideIcons.receiptText,
-                        label: 'Purchase Invoices',
-                        isSelected:
-                            navigation.currentRoute == AppRoute.purchase ||
-                            navigation.currentRoute == AppRoute.newPurchaseBill,
-                        onTap: () => ref
-                            .read(navigationProvider.notifier)
-                            .setRoute(AppRoute.purchase),
-                      ),
-                      _buildMacOSSubItem(
-                        icon: LucideIcons.truck,
-                        label: 'Suppliers',
-                        isSelected:
-                            navigation.currentRoute == AppRoute.suppliers ||
-                            navigation.currentRoute ==
-                                AppRoute.registerSupplier,
-                        onTap: () => ref
-                            .read(navigationProvider.notifier)
-                            .setRoute(AppRoute.suppliers),
                       ),
                     ],
                   ),

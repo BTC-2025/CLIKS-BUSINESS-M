@@ -581,6 +581,8 @@ class _FintechPageState extends State<FintechPage> {
                     children: [
                       Text(
                         'beta@beta-softnet.com',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: Color(0xFF166534),
                           fontSize: 13.5,
@@ -596,6 +598,33 @@ class _FintechPageState extends State<FintechPage> {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () {
+                    AppSnackbar.show(
+                      context,
+                      'Accountant access management updated.',
+                      type: SnackType.info,
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF1F2),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFECDD3)),
+                    ),
+                    child: const Text(
+                      'Revoke Access',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFE11D48),
+                      ),
+                    ),
                   ),
                 ),
               ],
